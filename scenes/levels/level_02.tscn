@@ -1,0 +1,60 @@
+[gd_scene format=4 uid="uid://oqj4adqj08uo"]
+
+[ext_resource type="Script" uid="uid://dsanab1wxhfx1" path="res://scripts/level.gd" id="1_m802k"]
+[ext_resource type="Texture2D" uid="uid://bns7pijkh1dwo" path="res://scenes/levels/icon.svg" id="2_i2aat"]
+[ext_resource type="PackedScene" uid="uid://cgd3hps6o2cpm" path="res://scenes/door.tscn" id="3_t0hvh"]
+[ext_resource type="PackedScene" uid="uid://bep2rkrs3r1xm" path="res://scenes/lever.tscn" id="4_kfebt"]
+[ext_resource type="PackedScene" uid="uid://c6taqaj7yewng" path="res://scenes/boulder.tscn" id="5_r72dd"]
+[ext_resource type="PackedScene" uid="uid://ce7mvvamo0q6" path="res://scenes/exit.tscn" id="6_ijn0p"]
+[ext_resource type="PackedScene" uid="uid://cerdwpwcrd0jb" path="res://scenes/player.tscn" id="7_jmes4"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_2djvx"]
+texture = ExtResource("2_i2aat")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+3:0/0 = 0
+0:1/0 = 0
+1:1/0 = 0
+2:1/0 = 0
+3:1/0 = 0
+3:1/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+0:2/0 = 0
+1:2/0 = 0
+2:2/0 = 0
+3:2/0 = 0
+0:3/0 = 0
+1:3/0 = 0
+2:3/0 = 0
+3:3/0 = 0
+
+[sub_resource type="TileSet" id="TileSet_0x52n"]
+tile_size = Vector2i(32, 32)
+physics_layer_0/collision_layer = 1
+sources/0 = SubResource("TileSetAtlasSource_2djvx")
+
+[node name="Level" type="Node2D" unique_id=1457709009]
+script = ExtResource("1_m802k")
+
+[node name="Walls" type="TileMapLayer" parent="." unique_id=852290155]
+tile_map_data = PackedByteArray("AAABAAAAAAADAAEAAAACAAAAAAADAAEAAAADAAAAAAADAAEAAAAEAAAAAAADAAEAAAAFAAAAAAADAAEAAAAGAAAAAAADAAEAAAAHAAAAAAADAAEAAAABAAoAAAADAAEAAAACAAoAAAADAAEAAAADAAoAAAADAAEAAAAEAAoAAAADAAEAAAAFAAoAAAADAAEAAAAGAAoAAAADAAEAAAAHAAoAAAADAAEAAAAIAAoAAAADAAEAAAAJAAoAAAADAAEAAAAKAAoAAAADAAEAAAALAAoAAAADAAEAAAAMAAoAAAADAAEAAAANAAoAAAADAAEAAAAOAAoAAAADAAEAAAAPAAoAAAADAAEAAAAQAAoAAAADAAEAAAARAAoAAAADAAEAAAASAAoAAAADAAEAAAATAAoAAAADAAEAAAATAAkAAAADAAEAAAATAAgAAAADAAEAAAATAAcAAAADAAEAAAATAAYAAAADAAEAAAATAAUAAAADAAEAAAATAAQAAAADAAEAAAATAAMAAAADAAEAAAATAAIAAAADAAEAAAATAAEAAAADAAEAAAATAAAAAAADAAEAAAASAAAAAAADAAEAAAARAAAAAAADAAEAAAAQAAAAAAADAAEAAAAPAAAAAAADAAEAAAAOAAAAAAADAAEAAAANAAAAAAADAAEAAAAMAAAAAAADAAEAAAALAAAAAAADAAEAAAAKAAAAAAADAAEAAAAJAAAAAAADAAEAAAAIAAAAAAADAAEAAAAAAAAAAAADAAEAAAAAAAEAAAADAAEAAAAAAAIAAAADAAEAAAAAAAMAAAADAAEAAAAAAAQAAAADAAEAAAAAAAUAAAADAAEAAAAAAAYAAAADAAEAAAAAAAcAAAADAAEAAAAAAAgAAAADAAEAAAAAAAkAAAADAAEAAAAAAAoAAAADAAEAAAACAAQAAAADAAEAAAADAAQAAAADAAEAAAAEAAQAAAADAAEAAAAFAAQAAAADAAEAAAAGAAQAAAADAAEAAAAHAAQAAAADAAEAAAAIAAQAAAADAAEAAAAKAAQAAAADAAEAAAALAAQAAAADAAEAAAAMAAQAAAADAAEAAAANAAQAAAADAAEAAAAOAAQAAAADAAEAAAAPAAQAAAADAAEAAAAQAAQAAAADAAEAAAARAAQAAAADAAEAAAASAAQAAAADAAEAAAABAAQAAAADAAEAAAA=")
+tile_set = SubResource("TileSet_0x52n")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=400620857]
+position = Vector2(320, 180)
+
+[node name="door" parent="." unique_id=334111067 instance=ExtResource("3_t0hvh")]
+position = Vector2(304, 144)
+
+[node name="lever" parent="." unique_id=316635815 instance=ExtResource("4_kfebt")]
+position = Vector2(592, 176)
+
+[node name="boulder" parent="." unique_id=1321742037 instance=ExtResource("5_r72dd")]
+position = Vector2(304, 272)
+
+[node name="exit" parent="." unique_id=1181331695 instance=ExtResource("6_ijn0p")]
+position = Vector2(304, 48)
+
+[node name="Player" parent="." unique_id=513596992 instance=ExtResource("7_jmes4")]
+position = Vector2(240, 240)

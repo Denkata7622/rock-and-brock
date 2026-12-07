@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://j3dv3os0iafb"]
+
+[ext_resource type="Script" uid="uid://5vehyjmqqge" path="res://scripts/turret.gd" id="1_el7wl"]
+[ext_resource type="Texture2D" uid="uid://ca16kgjcua1qi" path="res://icon.svg" id="2_485p4"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0x52n"]
+size = Vector2(32, 32)
+
+[node name="turret" type="StaticBody2D" unique_id=1516952789]
+script = ExtResource("1_el7wl")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=2081870858]
+modulate = Color(1, 0.5254902, 0.08627451, 1)
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("2_485p4")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1337779235]
+shape = SubResource("RectangleShape2D_0x52n")

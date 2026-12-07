@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://bep2rkrs3r1xm"]
+
+[ext_resource type="Script" uid="uid://ben5scah8dya6" path="res://scripts/lever.gd" id="1_ncfea"]
+[ext_resource type="Texture2D" uid="uid://ca16kgjcua1qi" path="res://icon.svg" id="2_qxmkn"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_0x52n"]
+
+[node name="lever" type="Area2D" unique_id=316635815]
+modulate = Color(1, 1, 0, 1)
+script = ExtResource("1_ncfea")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=56219823]
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("2_qxmkn")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1743784732]
+shape = SubResource("RectangleShape2D_0x52n")
