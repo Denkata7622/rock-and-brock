@@ -35,10 +35,14 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if get_node_or_null("Sprite2D") != null:
 		return
-	var c: Color = GameState.KEY_COLORS.get(key_id, Color(1.0, 0.85, 0.3))
-	var dark := c.darkened(0.55)
+	var tex := Art.item_texture("key_" + key_id)
 	var bob := roundf(sin(t * 4.0) * 1.5)
 	var o := Vector2(0.0, bob)
+	if tex != null:
+		draw_texture_rect(tex, Rect2(o - Vector2(13, 13), Vector2(26, 26)), false)
+		return
+	var c: Color = GameState.KEY_COLORS.get(key_id, Color(1.0, 0.85, 0.3))
+	var dark := c.darkened(0.55)
 	draw_rect(Rect2(Vector2(-8, -4) + o, Vector2(8, 8)), c)         # head
 	draw_rect(Rect2(Vector2(-6, -2) + o, Vector2(4, 4)), dark)      # hole
 	draw_rect(Rect2(Vector2(0, -1) + o, Vector2(10, 2)), c)         # shaft

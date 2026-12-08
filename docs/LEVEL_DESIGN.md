@@ -39,11 +39,21 @@ Inside a level's `objects=[...]`, use `O(type, x, y, **properties)`:
 | `enemy` | `mode` (0 patrol, 1 hunter, 2 ambush, 3 guard) |
 | `bishop` | stationary diagonal sniper |
 | `turret` | `mode`, `direction` for fixed turrets |
-| `chest` | `loot` (0 charges, 1 heal, 2 key, 3 max HP, 4 bandage, 5 flask), `amount` |
+| `chest` | `loot` (0 stamina, 1 heal, 2 key, 3 max HP, 4 bandage, 5 stamina flask), `amount` |
 | `breakable` | cracked wall the boulder smashes |
 | `hidden_door` | `link_id`, `secret_id`, `secret_name` |
 | `secret_cover` | `secret_id`; hides a secret alcove with wall tiles |
 | `boss` | `boss_hp` |
+
+## Dial and stamina
+
+- `start_dial` is the dial selected when the room loads.
+- `max_dial` is the highest number available on the F power wheel in that room.
+- There are no crank charges. Every boulder action spends stamina based on the selected
+  dial; dial 1 is free, dial 11 drains all stamina and locks it for 5 seconds.
+- The power kick is a fixed 18-stamina burst and ignores the dial.
+
+Keep `max_dial` at 6 for early rooms, 8–10 for the middle, and 11 for the late rooms.
 
 ## Decor
 

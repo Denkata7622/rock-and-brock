@@ -22,6 +22,10 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var tex := Art.decor_texture(kind)
+	if tex != null:
+		draw_texture_rect(tex, Rect2(-16, -16, 32, 32), false)
+		return
 	var flip_x := -1.0 if flip else 1.0
 	match kind:
 		0:  # Banner

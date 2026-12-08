@@ -48,6 +48,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var bob := roundf(sin(t * 3.0) * 1.0)
 	var o := Vector2(0, bob)
+	var tex := Art.item_texture("note")
+	if tex != null:
+		draw_texture_rect(tex, Rect2(o - Vector2(13, 13), Vector2(26, 26)), false)
+		return
 	# paper scrap
 	draw_rect(Rect2(Vector2(-7, -9) + o, Vector2(14, 18)), Color(0.9, 0.86, 0.72))
 	draw_rect(Rect2(Vector2(-7, -9) + o, Vector2(14, 18)), Color(0.45, 0.38, 0.25), false, 1.0)

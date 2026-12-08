@@ -1,6 +1,6 @@
 extends Area2D
-# Scene: CrankPickup (Area2D) > Sprite2D, CollisionShape2D (20x20)
-# Gives crank charges. Each charge = +1 dial notch.
+# Scene: StaminaPickup (Area2D) > Sprite2D, CollisionShape2D (20x20)
+# Restores stamina.
 
 @export var amount := 1
 
@@ -14,5 +14,5 @@ func _ready() -> void:
 
 func _on_body_entered(body: Node) -> void:
     if body.is_in_group("player"):
-        GameState.add_charges(amount)
+        GameState.add_stamina(20.0 * amount)
         queue_free()

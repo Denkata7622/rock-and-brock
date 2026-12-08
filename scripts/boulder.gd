@@ -9,7 +9,7 @@ extends CharacterBody2D
 #   7-8   like 5-6 + ricochet: turns 90 degrees at a wall (max 2)   dmg 3
 #   9-10  shockwave when it stops (3 dmg within 2.5 tiles, flips levers)   dmg 4
 #   11    unstoppable: also destroys doors and levers               dmg 99 (bosses cap it)
-# KICK (Shift, player touching a whole side): +2 damage. At dial 1-2 it flies 2 tiles.
+# KICK (Shift/E): fixed 2-tile burst, 3 damage, ignores dial; costs 18 stamina.
 #
 # The boulder CLAIMS the tile it stands on and the tile it moves into (GameState.tile_owner),
 # so enemies can't walk through it and it always hits what it runs into.
@@ -19,8 +19,8 @@ const MAX_SLIDE := 40
 const MAX_BOUNCES := 2
 const SHOCK_RADIUS := 2.5   # in tiles
 const DAMAGE := [1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 99]
-const KICK_BONUS := 2
-const KICK_TILES := 2       # tiles a kick flies at dial 1-2
+const KICK_DAMAGE := 3
+const KICK_TILES := 2       # the power kick always launches two tiles
 
 var moving := false
 
@@ -56,43 +56,65 @@ func _enemy_in(dir: Vector2):
 	return null
 
 
-# Called by the player. Returns true if the boulder moved.
+# Called by the player. Returns true if the boulder moved or hit something.
 func push(dir: Vector2) -> bool:
-	if moving:
+	if moving or not GameState.can_afford_dial():
 		return false
 	var d := GameState.dial
 	var dmg := _dmg(d)
 	if not _can_enter(dir, d >= 5, d == 11, dmg):
-		_hit_enemy(dir, dmg)
+		if _hit_enemy(dir, dmg):
+			GameState.spend_dial_stamina()
+		return false
+	if not GameState.spend_dial_stamina():
 		return false
 	_slide(dir)
 	return true
 
 
-# Called by the player on Shift. Returns true if it moved or hit something.
+# Called by the player on Shift/E. Fixed-strength burst: always 2 tiles, 3 damage,
+# and it does not trigger the dial's slide/ricochet/shockwave abilities.
 func kick(dir: Vector2) -> bool:
-	if moving:
+	if moving or not GameState.can_afford_kick():
 		return false
-	var d := GameState.dial
-	var dmg := _dmg(d) + KICK_BONUS
-	if not _can_enter(dir, d >= 5, d == 11, dmg):
-		return _hit_enemy(dir, dmg)
-	_slide(dir, KICK_BONUS, KICK_TILES)
+	if not _can_enter(dir, false, false, KICK_DAMAGE):
+		return _hit_enemy(dir, KICK_DAMAGE)
+	_kick_slide(dir)
 	return true
+
+
+func _kick_slide(dir: Vector2) -> void:
+	moving = true
+	for i in KICK_TILES:
+		if not _can_enter(dir, false, false, KICK_DAMAGE):
+			_hit_enemy(dir, KICK_DAMAGE)
+			break
+		_apply_entry(dir, false, false, KICK_DAMAGE)
+		var from_tile := GameState.tile_of(global_position)
+		GameState.claim_tile(from_tile + Vector2i(dir), self)
+		var tw := create_tween()
+		tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, SLIDE_TIME)
+		await tw.finished
+		GameState.release_tile(from_tile, self)
+	global_position = GameState.snap(global_position)
+	moving = false
 
 
 # Called by the player while holding Q and moving sideways.
 func can_drag(dir: Vector2) -> bool:
 	var dmg := _dmg(GameState.dial)
-	if moving:
+	if moving or not GameState.can_afford_dial():
 		return false
 	if not _can_enter(dir, false, false, dmg):
-		_hit_enemy(dir, dmg)
+		if _hit_enemy(dir, dmg):
+			GameState.spend_dial_stamina()
 		return false
 	return true
 
 
-func drag(dir: Vector2) -> void:
+func drag(dir: Vector2) -> bool:
+	if not GameState.spend_dial_stamina():
+		return false
 	_apply_entry(dir, false, false, _dmg(GameState.dial))   # crushes an enemy it can kill
 	var from_tile := GameState.tile_of(global_position)
 	GameState.claim_tile(from_tile + Vector2i(dir), self)
@@ -100,6 +122,7 @@ func drag(dir: Vector2) -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, _step_t())
 	tw.finished.connect(_finish_move.bind(from_tile))
+	return true
 
 
 # Called by the Remote item: moves exactly one tile, regardless of dial slide rules.
@@ -108,14 +131,15 @@ func remote_move(dir: Vector2) -> bool:
 		return false
 	if not can_drag(dir):
 		return false
-	drag(dir)
+	if not drag(dir):
+		return false
 	GameState.shake.emit(1.2)
 	return true
 
 
 # Called by the player while holding Q and walking directly away.
 func pull_to(pos: Vector2) -> bool:
-	if moving:
+	if moving or not GameState.spend_dial_stamina():
 		return false
 	var from_tile := GameState.tile_of(global_position)
 	GameState.claim_tile(GameState.tile_of(pos), self)

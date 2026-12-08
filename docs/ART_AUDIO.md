@@ -2,19 +2,25 @@
 
 ## Art pipeline
 
-The game currently uses `icon.svg` as a placeholder for walls, boulders, doors, turrets,
-and other props. The checkerboard floor is drawn procedurally, and the HUD/journal/dial
-are drawn in code.
+The game loads optional PNG overrides from `assets/art/`. Missing files fall back to the
+procedural placeholder drawings. See `assets/art/README.md` for exact file names and sizes.
 
-### Replacing the wall tiles
+### Replacing the wall and floor
 
 - The shared wall TileSet is `scenes/levels/tileset.tres`.
-- It references `scenes/levels/icon.svg` with 32 × 32 regions.
-- The wall tile used by the maps is atlas **(3,1)**.
-- A new wall atlas needs at least a 32 × 32 wall cell at that coordinate, or update
-  `tileset.tres` and the generator's wall tile coordinate.
-- `scenes/hidden_door.tscn` uses the same texture region `Rect2(96, 32, 32, 32)` so the
-  secret door blends into the border. Update it if the wall cell moves.
+- It references **`assets/art/wall.png`**, a 32 × 32 pixel-art tile at atlas **(0,0)**.
+- `scenes/hidden_door.tscn` and `scripts/secret_cover.gd` use the same `wall.png` region
+  `Rect2(0, 0, 32, 32)`, so secret doors blend into the border.
+- The floor uses `assets/art/floor_dark.png` and `floor_light.png` (32 × 32).
+- If you change the texture size, update `tileset.tres`, the hidden-door region, and the
+  generator's wall tile coordinate.
+
+### Items and decor
+
+- `scripts/item_slot.gd`, `key_pickup.gd`, `lore_note.gd`, and `collectible.gd` look for
+  `assets/art/items/<id>.png`.
+- `decor.gd` looks for `assets/art/decor/<kind>.png`.
+- If a file is missing, the original procedural drawing is used.
 
 ### Sprites and scenes
 
@@ -26,15 +32,15 @@ are drawn in code.
 | `bishop.tscn` | Drawn in `bishop.gd`; replace with a scene/Sprite2D if you want |
 | `turret.tscn` | `Sprite2D` texture |
 | `door.tscn` | `Sprite2D` texture |
-| `key_pickup.tscn` | Drawn in `key_pickup.gd` |
-| `lore_note.tscn` | Drawn in `lore_note.gd` |
-| `collectible.tscn` | Drawn in `collectible.gd` |
-| `decor.tscn` | Drawn in `decor.gd` |
+| `key_pickup.tscn` | Optional `assets/art/items/key_*.png`, else drawn |
+| `lore_note.tscn` | Optional `assets/art/items/note.png`, else drawn |
+| `collectible.tscn` | Optional `assets/art/items/collectible.png`, else drawn |
+| `decor.tscn` | Optional `assets/art/decor/*.png`, else drawn |
 | `breakable_wall.tscn` | `Sprite2D` texture |
 | `chest.tscn` | `Sprite2D` texture |
 
-To use your own art, put files under `assets/art/` and assign them in the scenes, or
-replace the drawing code in the small prop scripts with a `Sprite2D`.
+To use your own character art, assign textures in the scenes above. The project uses
+**Nearest** texture filtering, so pixel art stays crisp.
 
 ### UI
 
@@ -44,6 +50,7 @@ replace the drawing code in the small prop scripts with a `Sprite2D`.
 - Journal: `scripts/journal_ui.gd`
 - Pause: `scripts/pause_menu.gd`
 - Rotary dial: `scripts/dial_view.gd`
+- Power wheel: `scripts/dial_wheel.gd`
 
 The UI is built in code to keep it easy to tweak from one place. Colours are inline
 `Color(...)` values. The game viewport is 640 × 360 at 1280 × 720 by default; the Settings
@@ -53,9 +60,14 @@ menu can change resolution/fullscreen.
 
 Drop audio into `assets/audio/`:
 
-- **Adaptive:** `stem_1.ogg`, `stem_2.ogg`, `stem_3.ogg`, `stem_4.ogg` — same length and
-  tempo. Layers fade in at dial 1, 4, 7, and 10.
-- **Single track:** `main.ogg` loops if no stems are present.
+- **Adaptive:** `stem_1`, `stem_2`, `stem_3`, `stem_4` — same length and tempo; OGG, MP3,
+  or WAV. Layers fade in at dial 1, 4, 7, and 10.
+- **Single track:** `main`, `soundtrack`, or `music` (any supported extension) loops if no
+  stems are present.
+
+**FLAC:** Godot 4.7 does not decode FLAC. Keep FLAC masters in the folder and run
+`python tools/convert_audio.py` (requires ffmpeg) to create OGG files. MP3/WAV/OGG are read
+directly.
 
 Music starts when **Play** is pressed. See `assets/audio/README.md` for the full notes.
 Master volume is controlled from Settings.

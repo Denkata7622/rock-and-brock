@@ -2,7 +2,7 @@ extends Node2D
 # Covers a secret alcove with wall tiles until its secret is discovered.
 # Place at the centre of the covered area and set Size Tiles (default 3x3).
 
-const WALL_TEXTURE := preload("res://scenes/levels/icon.svg")
+const WALL_TEXTURE := preload("res://assets/art/wall.png")
 
 @export var secret_id := ""
 @export var size_tiles := Vector2i(3, 3)
@@ -34,4 +34,4 @@ func _draw() -> void:
 			draw_texture_rect_region(
 				WALL_TEXTURE,
 				Rect2(origin + Vector2(x, y) * GameState.TILE, Vector2(GameState.TILE, GameState.TILE)),
-				Rect2(96, 32, 32, 32))
+				Rect2(0, 0, 32, 32))

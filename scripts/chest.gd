@@ -1,17 +1,17 @@
 extends StaticBody2D
 # Scene: Chest (StaticBody2D) > Sprite2D, CollisionShape2D (28x28)
 # Walk into it to open it. Set Loot + Amount in the Inspector.
-#   CHARGES  +amount crank charges (this room)
+#   STAMINA  +amount stamina (this room)
 #   HEAL     +amount hp (this room)
 #   KEY      a key for a gold door (this room)
 #   MAX_HP   +amount max hp for the rest of the run (can only be taken once)
 #   BANDAGE  +amount bandages (heal 1 hp each)
-#   FLASK    +amount crank flasks (+1 charge each)
+#   FLASK    +amount stamina flasks (restore stamina)
 # Hide chests behind breakable walls, doors and enemies to reward exploring.
 
-enum Loot { CHARGES, HEAL, KEY, MAX_HP, BANDAGE, FLASK }
+enum Loot { STAMINA, HEAL, KEY, MAX_HP, BANDAGE, FLASK }
 
-@export var loot: Loot = Loot.CHARGES
+@export var loot: Loot = Loot.STAMINA
 @export var amount := 2
 
 var opened := false
@@ -37,9 +37,9 @@ func open() -> void:
 	opened = true
 	_show_open()
 	match loot:
-		Loot.CHARGES:
-			GameState.add_charges(amount)
-			_popup("+%d charges" % amount)
+		Loot.STAMINA:
+			GameState.add_stamina(amount * 4.0)
+			_popup("+%d stamina" % (amount * 4))
 		Loot.HEAL:
 			GameState.heal(amount)
 			_popup("+%d hp" % amount)
@@ -55,7 +55,7 @@ func open() -> void:
 			_popup("+%d bandage" % amount)
 		Loot.FLASK:
 			GameState.add_item("flask", amount)
-			_popup("+%d crank flask" % amount)
+			_popup("+%d stamina flask" % amount)
 
 
 func _show_open() -> void:

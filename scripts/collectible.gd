@@ -42,6 +42,12 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var bob := roundf(sin(t * 3.0) * 2.0)
 	var o := Vector2(0, bob)
+	var tex := Art.item_texture("collectible")
+	if tex == null:
+		tex = Art.item_texture(item_id)
+	if tex != null:
+		draw_texture_rect(tex, Rect2(o - Vector2(14, 14), Vector2(28, 28)), false)
+		return
 	var glow := 0.5 + 0.5 * sin(t * 4.0)
 	draw_circle(o, 11.0, Color(color, 0.10 + glow * 0.08))
 	var gem := PackedVector2Array([

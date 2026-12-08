@@ -1,80 +1,79 @@
 [gd_scene load_steps=19 format=3]
 
-[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="0_camera"]
-[ext_resource type="PackedScene" path="res://scenes/key_pickup.tscn" id="1_key"]
-[ext_resource type="PackedScene" path="res://scenes/lore_note.tscn" id="2_note"]
-[ext_resource type="PackedScene" path="res://scenes/exit.tscn" id="3_exit"]
-[ext_resource type="PackedScene" path="res://scenes/turret.tscn" id="4_turret"]
+[ext_resource type="PackedScene" path="res://scenes/key_pickup.tscn" id="0_key"]
+[ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="1_decor"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2_camera"]
+[ext_resource type="TileSet" path="res://scenes/levels/tileset.tres" id="3_tiles"]
+[ext_resource type="Script" path="res://scripts/level.gd" id="4_level"]
 [ext_resource type="PackedScene" path="res://scenes/boulder.tscn" id="5_boulder"]
-[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="6_player"]
-[ext_resource type="PackedScene" path="res://scenes/bishop.tscn" id="7_bishop"]
-[ext_resource type="PackedScene" path="res://scenes/hidden_door.tscn" id="8_hidden_door"]
-[ext_resource type="PackedScene" path="res://scenes/door.tscn" id="9_door"]
-[ext_resource type="TileSet" path="res://scenes/levels/tileset.tres" id="10_tiles"]
-[ext_resource type="PackedScene" path="res://scenes/chest.tscn" id="11_chest"]
-[ext_resource type="Script" path="res://scripts/level.gd" id="12_level"]
-[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="13_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/turret.tscn" id="6_turret"]
+[ext_resource type="PackedScene" path="res://scenes/hidden_door.tscn" id="7_hidden_door"]
+[ext_resource type="PackedScene" path="res://scenes/lore_note.tscn" id="8_note"]
+[ext_resource type="PackedScene" path="res://scenes/collectible.tscn" id="9_collectible"]
+[ext_resource type="PackedScene" path="res://scenes/bishop.tscn" id="10_bishop"]
+[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="11_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/door.tscn" id="12_door"]
+[ext_resource type="PackedScene" path="res://scenes/chest.tscn" id="13_chest"]
 [ext_resource type="PackedScene" path="res://scenes/lever.tscn" id="14_lever"]
-[ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="15_decor"]
-[ext_resource type="PackedScene" path="res://scenes/collectible.tscn" id="16_collectible"]
+[ext_resource type="PackedScene" path="res://scenes/exit.tscn" id="15_exit"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="16_player"]
 
 [node name="Level" type="Node2D"]
-script = ExtResource("12_level")
+script = ExtResource("4_level")
 room_title = "The Cellar"
 start_dial = 1
-start_charges = 4
 max_dial = 9
 
 [node name="Walls" type="TileMapLayer" parent="."]
-tile_map_data = PackedByteArray("AAAAAAAAAAADAAEAAAABAAAAAAADAAEAAAACAAAAAAADAAEAAAADAAAAAAADAAEAAAAEAAAAAAADAAEAAAAFAAAAAAADAAEAAAAGAAAAAAADAAEAAAAHAAAAAAADAAEAAAAIAAAAAAADAAEAAAAJAAAAAAADAAEAAAAKAAAAAAADAAEAAAALAAAAAAADAAEAAAAMAAAAAAADAAEAAAANAAAAAAADAAEAAAAOAAAAAAADAAEAAAAPAAAAAAADAAEAAAAQAAAAAAADAAEAAAARAAAAAAADAAEAAAASAAAAAAADAAEAAAATAAAAAAADAAEAAAAUAAAAAAADAAEAAAAVAAAAAAADAAEAAAAWAAAAAAADAAEAAAAXAAAAAAADAAEAAAAYAAAAAAADAAEAAAAZAAAAAAADAAEAAAAaAAAAAAADAAEAAAAbAAAAAAADAAEAAAAcAAAAAAADAAEAAAAdAAAAAAADAAEAAAAeAAAAAAADAAEAAAAfAAAAAAADAAEAAAAgAAAAAAADAAEAAAAhAAAAAAADAAEAAAAiAAAAAAADAAEAAAAjAAAAAAADAAEAAAAkAAAAAAADAAEAAAAlAAAAAAADAAEAAAAmAAAAAAADAAEAAAAnAAAAAAADAAEAAAAAAAEAAAADAAEAAAATAAEAAAADAAEAAAAnAAEAAAADAAEAAAAAAAIAAAADAAEAAAATAAIAAAADAAEAAAAnAAIAAAADAAEAAAAAAAMAAAADAAEAAAATAAMAAAADAAEAAAAnAAMAAAADAAEAAAAAAAQAAAADAAEAAAATAAQAAAADAAEAAAAnAAQAAAADAAEAAAAAAAUAAAADAAEAAAAnAAUAAAADAAEAAAAAAAYAAAADAAEAAAATAAYAAAADAAEAAAAnAAYAAAADAAEAAAAAAAcAAAADAAEAAAATAAcAAAADAAEAAAAnAAcAAAADAAEAAAAAAAgAAAADAAEAAAATAAgAAAADAAEAAAAnAAgAAAADAAEAAAAAAAkAAAADAAEAAAATAAkAAAADAAEAAAAnAAkAAAADAAEAAAAAAAoAAAADAAEAAAABAAoAAAADAAEAAAACAAoAAAADAAEAAAADAAoAAAADAAEAAAAEAAoAAAADAAEAAAAFAAoAAAADAAEAAAAGAAoAAAADAAEAAAAHAAoAAAADAAEAAAAIAAoAAAADAAEAAAAJAAoAAAADAAEAAAAKAAoAAAADAAEAAAALAAoAAAADAAEAAAAMAAoAAAADAAEAAAANAAoAAAADAAEAAAAOAAoAAAADAAEAAAAPAAoAAAADAAEAAAAQAAoAAAADAAEAAAARAAoAAAADAAEAAAASAAoAAAADAAEAAAATAAoAAAADAAEAAAAUAAoAAAADAAEAAAAVAAoAAAADAAEAAAAWAAoAAAADAAEAAAAXAAoAAAADAAEAAAAYAAoAAAADAAEAAAAZAAoAAAADAAEAAAAaAAoAAAADAAEAAAAbAAoAAAADAAEAAAAcAAoAAAADAAEAAAAeAAoAAAADAAEAAAAfAAoAAAADAAEAAAAgAAoAAAADAAEAAAAhAAoAAAADAAEAAAAiAAoAAAADAAEAAAAjAAoAAAADAAEAAAAkAAoAAAADAAEAAAAlAAoAAAADAAEAAAAmAAoAAAADAAEAAAAnAAoAAAADAAEAAAAAAAsAAAADAAEAAAATAAsAAAADAAEAAAAnAAsAAAADAAEAAAAAAAwAAAADAAEAAAATAAwAAAADAAEAAAAnAAwAAAADAAEAAAAAAA0AAAADAAEAAAATAA0AAAADAAEAAAAnAA0AAAADAAEAAAAAAA4AAAADAAEAAAATAA4AAAADAAEAAAAnAA4AAAADAAEAAAAAAA8AAAADAAEAAAATAA8AAAADAAEAAAAnAA8AAAADAAEAAAAAABAAAAADAAEAAAATABAAAAADAAEAAAAnABAAAAADAAEAAAAAABEAAAADAAEAAAATABEAAAADAAEAAAAnABEAAAADAAEAAAAAABIAAAADAAEAAAATABIAAAADAAEAAAAnABIAAAADAAEAAAAAABMAAAADAAEAAAATABMAAAADAAEAAAAnABMAAAADAAEAAAAAABQAAAADAAEAAAATABQAAAADAAEAAAAnABQAAAADAAEAAAAAABUAAAADAAEAAAABABUAAAADAAEAAAACABUAAAADAAEAAAADABUAAAADAAEAAAAEABUAAAADAAEAAAAFABUAAAADAAEAAAAGABUAAAADAAEAAAAHABUAAAADAAEAAAAIABUAAAADAAEAAAAJABUAAAADAAEAAAAKABUAAAADAAEAAAALABUAAAADAAEAAAAMABUAAAADAAEAAAANABUAAAADAAEAAAAOABUAAAADAAEAAAAPABUAAAADAAEAAAAQABUAAAADAAEAAAARABUAAAADAAEAAAASABUAAAADAAEAAAATABUAAAADAAEAAAAUABUAAAADAAEAAAAVABUAAAADAAEAAAAWABUAAAADAAEAAAAXABUAAAADAAEAAAAYABUAAAADAAEAAAAZABUAAAADAAEAAAAaABUAAAADAAEAAAAbABUAAAADAAEAAAAcABUAAAADAAEAAAAdABUAAAADAAEAAAAeABUAAAADAAEAAAAfABUAAAADAAEAAAAgABUAAAADAAEAAAAhABUAAAADAAEAAAAiABUAAAADAAEAAAAjABUAAAADAAEAAAAkABUAAAADAAEAAAAlABUAAAADAAEAAAAmABUAAAADAAEAAAAnABUAAAADAAEAAAA=")
-tile_set = ExtResource("10_tiles")
+tile_map_data = PackedByteArray("AAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAACAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAJAAAAAAAAAAAAAAAKAAAAAAAAAAAAAAALAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAANAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAARAAAAAAAAAAAAAAASAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAVAAAAAAAAAAAAAAAWAAAAAAAAAAAAAAAXAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAZAAAAAAAAAAAAAAAaAAAAAAAAAAAAAAAbAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAdAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAfAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAhAAAAAAAAAAAAAAAiAAAAAAAAAAAAAAAjAAAAAAAAAAAAAAAkAAAAAAAAAAAAAAAlAAAAAAAAAAAAAAAmAAAAAAAAAAAAAAAnAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAATAAEAAAAAAAAAAAAnAAEAAAAAAAAAAAAAAAIAAAAAAAAAAAATAAIAAAAAAAAAAAAnAAIAAAAAAAAAAAAAAAMAAAAAAAAAAAATAAMAAAAAAAAAAAAnAAMAAAAAAAAAAAAAAAQAAAAAAAAAAAATAAQAAAAAAAAAAAAnAAQAAAAAAAAAAAAAAAUAAAAAAAAAAAAnAAUAAAAAAAAAAAAAAAYAAAAAAAAAAAATAAYAAAAAAAAAAAAnAAYAAAAAAAAAAAAAAAcAAAAAAAAAAAATAAcAAAAAAAAAAAAnAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAATAAgAAAAAAAAAAAAnAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAATAAkAAAAAAAAAAAAnAAkAAAAAAAAAAAAAAAoAAAAAAAAAAAABAAoAAAAAAAAAAAACAAoAAAAAAAAAAAADAAoAAAAAAAAAAAAEAAoAAAAAAAAAAAAFAAoAAAAAAAAAAAAGAAoAAAAAAAAAAAAHAAoAAAAAAAAAAAAIAAoAAAAAAAAAAAAJAAoAAAAAAAAAAAAKAAoAAAAAAAAAAAALAAoAAAAAAAAAAAAMAAoAAAAAAAAAAAANAAoAAAAAAAAAAAAOAAoAAAAAAAAAAAAPAAoAAAAAAAAAAAAQAAoAAAAAAAAAAAARAAoAAAAAAAAAAAASAAoAAAAAAAAAAAATAAoAAAAAAAAAAAAUAAoAAAAAAAAAAAAVAAoAAAAAAAAAAAAWAAoAAAAAAAAAAAAXAAoAAAAAAAAAAAAYAAoAAAAAAAAAAAAZAAoAAAAAAAAAAAAaAAoAAAAAAAAAAAAbAAoAAAAAAAAAAAAcAAoAAAAAAAAAAAAeAAoAAAAAAAAAAAAfAAoAAAAAAAAAAAAgAAoAAAAAAAAAAAAhAAoAAAAAAAAAAAAiAAoAAAAAAAAAAAAjAAoAAAAAAAAAAAAkAAoAAAAAAAAAAAAlAAoAAAAAAAAAAAAmAAoAAAAAAAAAAAAnAAoAAAAAAAAAAAAAAAsAAAAAAAAAAAATAAsAAAAAAAAAAAAnAAsAAAAAAAAAAAAAAAwAAAAAAAAAAAATAAwAAAAAAAAAAAAnAAwAAAAAAAAAAAAAAA0AAAAAAAAAAAATAA0AAAAAAAAAAAAnAA0AAAAAAAAAAAAAAA4AAAAAAAAAAAATAA4AAAAAAAAAAAAnAA4AAAAAAAAAAAAAAA8AAAAAAAAAAAATAA8AAAAAAAAAAAAnAA8AAAAAAAAAAAAAABAAAAAAAAAAAAATABAAAAAAAAAAAAAnABAAAAAAAAAAAAAAABEAAAAAAAAAAAATABEAAAAAAAAAAAAnABEAAAAAAAAAAAAAABIAAAAAAAAAAAATABIAAAAAAAAAAAAnABIAAAAAAAAAAAAAABMAAAAAAAAAAAATABMAAAAAAAAAAAAnABMAAAAAAAAAAAAAABQAAAAAAAAAAAATABQAAAAAAAAAAAAnABQAAAAAAAAAAAAAABUAAAAAAAAAAAABABUAAAAAAAAAAAACABUAAAAAAAAAAAADABUAAAAAAAAAAAAEABUAAAAAAAAAAAAFABUAAAAAAAAAAAAGABUAAAAAAAAAAAAHABUAAAAAAAAAAAAIABUAAAAAAAAAAAAJABUAAAAAAAAAAAAKABUAAAAAAAAAAAALABUAAAAAAAAAAAAMABUAAAAAAAAAAAANABUAAAAAAAAAAAAOABUAAAAAAAAAAAAPABUAAAAAAAAAAAAQABUAAAAAAAAAAAARABUAAAAAAAAAAAASABUAAAAAAAAAAAATABUAAAAAAAAAAAAUABUAAAAAAAAAAAAVABUAAAAAAAAAAAAWABUAAAAAAAAAAAAXABUAAAAAAAAAAAAYABUAAAAAAAAAAAAZABUAAAAAAAAAAAAaABUAAAAAAAAAAAAbABUAAAAAAAAAAAAcABUAAAAAAAAAAAAdABUAAAAAAAAAAAAeABUAAAAAAAAAAAAfABUAAAAAAAAAAAAgABUAAAAAAAAAAAAhABUAAAAAAAAAAAAiABUAAAAAAAAAAAAjABUAAAAAAAAAAAAkABUAAAAAAAAAAAAlABUAAAAAAAAAAAAmABUAAAAAAAAAAAAnABUAAAAAAAAAAAA=")
+tile_set = ExtResource("3_tiles")
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(320, 180)
-script = ExtResource("0_camera")
+script = ExtResource("2_camera")
 
-[node name="Player" parent="." instance=ExtResource("6_player")]
+[node name="Player" parent="." instance=ExtResource("16_player")]
 position = Vector2(144.0, 240.0)
 
 [node name="boulder" parent="." instance=ExtResource("5_boulder")]
 position = Vector2(240.0, 240.0)
 
-[node name="exit" parent="." instance=ExtResource("3_exit")]
+[node name="exit" parent="." instance=ExtResource("15_exit")]
 position = Vector2(1168.0, 80.0)
 
-[node name="key" parent="." instance=ExtResource("1_key")]
+[node name="key" parent="." instance=ExtResource("0_key")]
 position = Vector2(112.0, 80.0)
 key_id = "blue"
 
-[node name="door" parent="." instance=ExtResource("9_door")]
+[node name="door" parent="." instance=ExtResource("12_door")]
 position = Vector2(624.0, 176.0)
 needs_key = true
 key_id = "blue"
 
-[node name="note" parent="." instance=ExtResource("2_note")]
+[node name="note" parent="." instance=ExtResource("8_note")]
 position = Vector2(528.0, 272.0)
 note_id = "L08N11"
 
-[node name="note2" parent="." instance=ExtResource("2_note")]
+[node name="note2" parent="." instance=ExtResource("8_note")]
 position = Vector2(976.0, 272.0)
 note_id = "L08N12"
 
-[node name="enemy" parent="." instance=ExtResource("13_enemy")]
+[node name="enemy" parent="." instance=ExtResource("11_enemy")]
 position = Vector2(496.0, 240.0)
 mode = 1
 
-[node name="enemy2" parent="." instance=ExtResource("13_enemy")]
+[node name="enemy2" parent="." instance=ExtResource("11_enemy")]
 position = Vector2(976.0, 240.0)
 mode = 1
 
-[node name="bishop" parent="." instance=ExtResource("7_bishop")]
+[node name="bishop" parent="." instance=ExtResource("10_bishop")]
 position = Vector2(976.0, 80.0)
 
-[node name="turret" parent="." instance=ExtResource("4_turret")]
+[node name="turret" parent="." instance=ExtResource("6_turret")]
 position = Vector2(1072.0, 80.0)
 mode = 1
 
-[node name="chest" parent="." instance=ExtResource("11_chest")]
+[node name="chest" parent="." instance=ExtResource("13_chest")]
 position = Vector2(1168.0, 272.0)
 loot = 4
 amount = 2
@@ -83,26 +82,26 @@ amount = 2
 position = Vector2(1168.0, 304.0)
 link_id = "secret"
 
-[node name="hidden_door" parent="." instance=ExtResource("8_hidden_door")]
+[node name="hidden_door" parent="." instance=ExtResource("7_hidden_door")]
 position = Vector2(944.0, 336.0)
 link_id = "secret"
 secret_id = "S08"
 secret_name = "Smuggler's room"
 
-[node name="collectible" parent="." instance=ExtResource("16_collectible")]
+[node name="collectible" parent="." instance=ExtResource("9_collectible")]
 position = Vector2(976.0, 528.0)
 item_id = "C08"
 label = "Cellar reliquary"
 
-[node name="chest2" parent="." instance=ExtResource("11_chest")]
+[node name="chest2" parent="." instance=ExtResource("13_chest")]
 position = Vector2(1168.0, 528.0)
 loot = 0
 amount = 6
 
-[node name="decor" parent="." instance=ExtResource("15_decor")]
+[node name="decor" parent="." instance=ExtResource("1_decor")]
 position = Vector2(784.0, 496.0)
 kind = 3
 
-[node name="decor2" parent="." instance=ExtResource("15_decor")]
+[node name="decor2" parent="." instance=ExtResource("1_decor")]
 position = Vector2(1168.0, 592.0)
 kind = 5

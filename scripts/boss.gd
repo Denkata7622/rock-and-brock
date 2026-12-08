@@ -8,7 +8,7 @@ extends "res://scripts/enemy.gd"
 #   3  below 33%: bolt ring, mortar volley (5), wide fan (7); moves faster
 # Each phase change: 1.2s invulnerable + a shockwave around the boss. Step away!
 # Boulder damage is capped at damage_cap, so dial 11 is not an instant kill.
-# Dies -> +3 charges. Put a "Require Clear" exit behind it.
+# Dies -> restores stamina. Put a "Require Clear" exit behind it.
 
 @export var boss_name := "THE FURNACE"
 @export var boss_hp := 24
@@ -67,7 +67,7 @@ func die() -> void:
 	if not alive:
 		return
 	GameState.boss_changed.emit(0, 0, "")
-	GameState.add_charges(3)
+	GameState.add_stamina(60.0)
 	GameState.shake.emit(10.0)
 	GameState.spawn_blood(global_position, 60, 170.0, Color(1.0, 0.12, 0.08))
 	super.die()

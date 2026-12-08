@@ -1,64 +1,62 @@
 [gd_scene load_steps=13 format=3]
 
-[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="0_camera"]
-[ext_resource type="PackedScene" path="res://scenes/lore_note.tscn" id="1_note"]
-[ext_resource type="PackedScene" path="res://scenes/exit.tscn" id="2_exit"]
-[ext_resource type="PackedScene" path="res://scenes/turret.tscn" id="3_turret"]
+[ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="0_decor"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="1_camera"]
+[ext_resource type="TileSet" path="res://scenes/levels/tileset.tres" id="2_tiles"]
+[ext_resource type="Script" path="res://scripts/level.gd" id="3_level"]
 [ext_resource type="PackedScene" path="res://scenes/boulder.tscn" id="4_boulder"]
-[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="5_player"]
-[ext_resource type="TileSet" path="res://scenes/levels/tileset.tres" id="6_tiles"]
-[ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="7_boss"]
-[ext_resource type="Script" path="res://scripts/level.gd" id="8_level"]
-[ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="9_decor"]
-[ext_resource type="PackedScene" path="res://scenes/collectible.tscn" id="10_collectible"]
+[ext_resource type="PackedScene" path="res://scenes/turret.tscn" id="5_turret"]
+[ext_resource type="PackedScene" path="res://scenes/lore_note.tscn" id="6_note"]
+[ext_resource type="PackedScene" path="res://scenes/collectible.tscn" id="7_collectible"]
+[ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="8_boss"]
+[ext_resource type="PackedScene" path="res://scenes/exit.tscn" id="9_exit"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="10_player"]
 
 [node name="Level" type="Node2D"]
-script = ExtResource("8_level")
+script = ExtResource("3_level")
 room_title = "The Furnace"
 start_dial = 3
-start_charges = 8
 max_dial = 11
-overheat_seconds = 15.0
 
 [node name="Walls" type="TileMapLayer" parent="."]
-tile_map_data = PackedByteArray("AAAAAAAAAAADAAEAAAABAAAAAAADAAEAAAACAAAAAAADAAEAAAADAAAAAAADAAEAAAAEAAAAAAADAAEAAAAFAAAAAAADAAEAAAAGAAAAAAADAAEAAAAHAAAAAAADAAEAAAAIAAAAAAADAAEAAAAJAAAAAAADAAEAAAAKAAAAAAADAAEAAAALAAAAAAADAAEAAAAMAAAAAAADAAEAAAANAAAAAAADAAEAAAAOAAAAAAADAAEAAAAPAAAAAAADAAEAAAAQAAAAAAADAAEAAAARAAAAAAADAAEAAAASAAAAAAADAAEAAAATAAAAAAADAAEAAAAAAAEAAAADAAEAAAATAAEAAAADAAEAAAAAAAIAAAADAAEAAAATAAIAAAADAAEAAAAAAAMAAAADAAEAAAAIAAMAAAADAAEAAAAMAAMAAAADAAEAAAATAAMAAAADAAEAAAAAAAQAAAADAAEAAAATAAQAAAADAAEAAAAAAAUAAAADAAEAAAATAAUAAAADAAEAAAAAAAYAAAADAAEAAAATAAYAAAADAAEAAAAAAAcAAAADAAEAAAAIAAcAAAADAAEAAAAMAAcAAAADAAEAAAATAAcAAAADAAEAAAAAAAgAAAADAAEAAAATAAgAAAADAAEAAAAAAAkAAAADAAEAAAATAAkAAAADAAEAAAAAAAoAAAADAAEAAAABAAoAAAADAAEAAAACAAoAAAADAAEAAAADAAoAAAADAAEAAAAEAAoAAAADAAEAAAAFAAoAAAADAAEAAAAGAAoAAAADAAEAAAAHAAoAAAADAAEAAAAIAAoAAAADAAEAAAAJAAoAAAADAAEAAAAKAAoAAAADAAEAAAALAAoAAAADAAEAAAAMAAoAAAADAAEAAAANAAoAAAADAAEAAAAOAAoAAAADAAEAAAAPAAoAAAADAAEAAAAQAAoAAAADAAEAAAARAAoAAAADAAEAAAASAAoAAAADAAEAAAATAAoAAAADAAEAAAA=")
-tile_set = ExtResource("6_tiles")
+tile_map_data = PackedByteArray("AAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAACAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAJAAAAAAAAAAAAAAAKAAAAAAAAAAAAAAALAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAANAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAARAAAAAAAAAAAAAAASAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAATAAEAAAAAAAAAAAAAAAIAAAAAAAAAAAATAAIAAAAAAAAAAAAAAAMAAAAAAAAAAAAIAAMAAAAAAAAAAAAMAAMAAAAAAAAAAAATAAMAAAAAAAAAAAAAAAQAAAAAAAAAAAATAAQAAAAAAAAAAAAAAAUAAAAAAAAAAAATAAUAAAAAAAAAAAAAAAYAAAAAAAAAAAATAAYAAAAAAAAAAAAAAAcAAAAAAAAAAAAIAAcAAAAAAAAAAAAMAAcAAAAAAAAAAAATAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAATAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAATAAkAAAAAAAAAAAAAAAoAAAAAAAAAAAABAAoAAAAAAAAAAAACAAoAAAAAAAAAAAADAAoAAAAAAAAAAAAEAAoAAAAAAAAAAAAFAAoAAAAAAAAAAAAGAAoAAAAAAAAAAAAHAAoAAAAAAAAAAAAIAAoAAAAAAAAAAAAJAAoAAAAAAAAAAAAKAAoAAAAAAAAAAAALAAoAAAAAAAAAAAAMAAoAAAAAAAAAAAANAAoAAAAAAAAAAAAOAAoAAAAAAAAAAAAPAAoAAAAAAAAAAAAQAAoAAAAAAAAAAAARAAoAAAAAAAAAAAASAAoAAAAAAAAAAAATAAoAAAAAAAAAAAA=")
+tile_set = ExtResource("2_tiles")
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(320, 180)
-script = ExtResource("0_camera")
+script = ExtResource("1_camera")
 
-[node name="Player" parent="." instance=ExtResource("5_player")]
+[node name="Player" parent="." instance=ExtResource("10_player")]
 position = Vector2(112.0, 240.0)
 
 [node name="boulder" parent="." instance=ExtResource("4_boulder")]
 position = Vector2(176.0, 240.0)
 
-[node name="exit" parent="." instance=ExtResource("2_exit")]
+[node name="exit" parent="." instance=ExtResource("9_exit")]
 position = Vector2(528.0, 48.0)
 require_clear = true
 
-[node name="boss" parent="." instance=ExtResource("7_boss")]
+[node name="boss" parent="." instance=ExtResource("8_boss")]
 position = Vector2(464.0, 144.0)
 boss_hp = 24
 
-[node name="turret" parent="." instance=ExtResource("3_turret")]
+[node name="turret" parent="." instance=ExtResource("5_turret")]
 position = Vector2(112.0, 80.0)
 mode = 1
 
-[node name="turret2" parent="." instance=ExtResource("3_turret")]
+[node name="turret2" parent="." instance=ExtResource("5_turret")]
 position = Vector2(528.0, 272.0)
 mode = 1
 
-[node name="note" parent="." instance=ExtResource("1_note")]
+[node name="note" parent="." instance=ExtResource("6_note")]
 position = Vector2(80.0, 272.0)
 note_id = "L12N17"
 
-[node name="collectible" parent="." instance=ExtResource("10_collectible")]
+[node name="collectible" parent="." instance=ExtResource("7_collectible")]
 position = Vector2(48.0, 304.0)
 item_id = "C12"
 label = "Furnace ember"
 
-[node name="decor" parent="." instance=ExtResource("9_decor")]
+[node name="decor" parent="." instance=ExtResource("0_decor")]
 position = Vector2(592.0, 48.0)
 kind = 5

@@ -42,7 +42,7 @@ const KeyPickupScript := preload("res://scripts/key_pickup.gd")
 @export var attack_cooldown := 2.5
 @export var telegraph := 0.5
 @export var attack_damage := 1
-@export var charge_on_kill := 0.25       # chance to give +1 crank charge on death
+@export var stamina_on_kill := 0.25       # chance to restore some stamina on death
 @export var drops_key := ""              # "", "gold", "red", "blue" or "green"
 
 var hp := 1
@@ -163,8 +163,8 @@ func die() -> void:
 	_drop_key()
 	if move_tween:
 		move_tween.kill()
-	if randf() < charge_on_kill:
-		GameState.add_charges(1)
+	if randf() < stamina_on_kill:
+		GameState.add_stamina(12.0)
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector2.ZERO, 0.15)
 	tw.finished.connect(queue_free)

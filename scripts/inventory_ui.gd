@@ -236,7 +236,7 @@ func _select_slot(slot) -> void:
 		detail_text.text = slot.note_text
 	elif slot.kind == "remote":
 		detail_title.text = "Remote"
-		detail_text.text = "Moves the boulder one tile.\n\nHold F / right-click, then a direction.\n\nRecharges in 10s."
+		detail_text.text = "Moves the boulder one tile.\n\nHold right-click, then a direction.\n\nRecharges in 10s."
 	elif slot.kind == "rock_jr":
 		detail_title.text = "Rock Jr."
 		detail_text.text = ("Throw with 2. Deals 1 damage.\n\n"
@@ -248,8 +248,8 @@ func _select_slot(slot) -> void:
 		detail_text.text = "Heals 1 HP.\n\nPress 3 or Use."
 		use_button.visible = true
 	elif slot.kind == "flask":
-		detail_title.text = "Crank Flask"
-		detail_text.text = "+1 crank charge.\n\nUse this button."
+		detail_title.text = "Stamina Flask"
+		detail_text.text = "Restores 50 stamina.\n\nUse this button."
 		use_button.visible = true
 	else:
 		detail_title.text = "Empty"

@@ -7,11 +7,14 @@ const InventoryUI := preload("res://scripts/inventory_ui.gd")
 const HotbarUI := preload("res://scripts/hotbar_ui.gd")
 const JournalUI := preload("res://scripts/journal_ui.gd")
 const SettingsMenu := preload("res://scripts/settings_menu.gd")
+const DialWheel := preload("res://scripts/dial_wheel.gd")
 
 var room_title := ""
 var hp_label: Label
 var dial_label: Label
-var charges_label: Label
+var stamina_bg: ColorRect
+var stamina_fill: ColorRect
+var stamina_label: Label
 var time_label: Label
 var dial_view
 var hotbar
@@ -24,6 +27,7 @@ var pause_menu
 var inventory
 var journal
 var settings_menu
+var dial_wheel
 var journal_from_pause := false
 var note_toast: PanelContainer
 var note_label: Label
@@ -70,10 +74,6 @@ func _ready() -> void:
 	dial_label.add_theme_font_size_override("font_size", 10)
 	row.add_child(dial_label)
 
-	charges_label = Label.new()
-	charges_label.add_theme_font_size_override("font_size", 10)
-	row.add_child(charges_label)
-
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -82,6 +82,28 @@ func _ready() -> void:
 	time_label = Label.new()
 	time_label.add_theme_font_size_override("font_size", 10)
 	row.add_child(time_label)
+
+	# stamina strip under the top bar, left side
+	stamina_bg = ColorRect.new()
+	stamina_bg.position = Vector2(8, 24)
+	stamina_bg.size = Vector2(104, 7)
+	stamina_bg.color = Color(0.04, 0.05, 0.07, 0.9)
+	stamina_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stamina_bg)
+
+	stamina_fill = ColorRect.new()
+	stamina_fill.position = Vector2(8, 24)
+	stamina_fill.size = Vector2(104, 7)
+	stamina_fill.color = Color(0.45, 0.9, 0.55)
+	stamina_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stamina_fill)
+
+	stamina_label = Label.new()
+	stamina_label.position = Vector2(8, 33)
+	stamina_label.size = Vector2(108, 12)
+	stamina_label.add_theme_font_size_override("font_size", 10)
+	stamina_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stamina_label)
 
 	# rotary dial, bottom-right margin, outside the room
 	dial_view = DialView.new()
@@ -166,14 +188,17 @@ func _ready() -> void:
 	add_child(settings_menu)
 	settings_menu.closed.connect(_on_settings_closed)
 
+	dial_wheel = DialWheel.new()
+	add_child(dial_wheel)
+
 	GameState.dial_changed.connect(_on_dial)
-	GameState.charges_changed.connect(_on_charges)
+	GameState.stamina_changed.connect(_on_stamina)
 	GameState.hp_changed.connect(_on_hp)
 	GameState.keys_changed.connect(_on_keys)
 	GameState.boss_changed.connect(_on_boss)
 	GameState.note_collected.connect(_on_note)
 	_on_dial(GameState.dial)
-	_on_charges(GameState.charges)
+	_on_stamina(GameState.stamina, GameState.STAMINA_MAX, GameState.stamina_lock)
 	_refresh_hp()
 
 
@@ -203,8 +228,17 @@ func _on_dial(v: int) -> void:
 	dial_label.text = "DIAL %d (limit %d)" % [v, GameState.max_dial]
 
 
-func _on_charges(v: int) -> void:
-	charges_label.text = "Charges: %d" % v
+func _on_stamina(value: float, max_value: float, lock: float) -> void:
+	var ratio := clampf(value / maxf(max_value, 1.0), 0.0, 1.0)
+	stamina_fill.size = Vector2(104.0 * ratio, 7.0)
+	if lock > 0.0:
+		stamina_fill.color = Color(1.0, 0.35, 0.25)
+		stamina_label.text = "EXHAUSTED %.1fs" % lock
+		stamina_label.modulate = Color(1.0, 0.45, 0.35)
+	else:
+		stamina_fill.color = Color(0.45, 0.9, 0.55)
+		stamina_label.text = "STA %d / %d" % [int(value), int(max_value)]
+		stamina_label.modulate = Color(1, 1, 1, 0.8)
 
 
 func _on_boss(hp: int, max_hp: int, boss_name: String) -> void:
@@ -227,6 +261,8 @@ func _on_note(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if dial_wheel.visible and not Input.is_action_pressed("power_wheel"):
+		_close_power_wheel()
 	if get_tree().paused:
 		remote_hint.visible = false
 		return
@@ -244,6 +280,17 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if dial_wheel.visible:
+		if event.is_action_released("power_wheel"):
+			_close_power_wheel()
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("power_wheel"):
+		if not get_tree().paused and not pause_menu.visible and not inventory.visible \
+				and not journal.visible and not settings_menu.visible and _can_open_ui():
+			_open_power_wheel()
+		get_viewport().set_input_as_handled()
+		return
 	if settings_menu.visible:
 		if event.is_action_pressed("pause") or event.is_action_pressed("inventory"):
 			settings_menu.close()
@@ -300,6 +347,32 @@ func _can_open_ui() -> bool:
 	if cam != null and cam.has_method("add_shake") and cam.transitioning:
 		return false
 	return true
+
+
+func _open_power_wheel() -> void:
+	if GameState.power_wheel_open:
+		return
+	GameState.power_wheel_open = true
+	Engine.time_scale = GameState.GAME_SPEED * 0.25
+	remote_hint.visible = false
+	dial_wheel.size = get_viewport().get_visible_rect().size
+	dial_wheel.open()
+	var win := get_window()
+	Input.warp_mouse(Vector2(win.size) / 2.0)
+
+
+func _close_power_wheel() -> void:
+	if not GameState.power_wheel_open:
+		return
+	GameState.power_wheel_open = false
+	Engine.time_scale = GameState.GAME_SPEED
+	dial_wheel.commit()
+
+
+func _exit_tree() -> void:
+	if GameState.power_wheel_open:
+		GameState.power_wheel_open = false
+		Engine.time_scale = GameState.GAME_SPEED
 
 
 func _open_pause() -> void:

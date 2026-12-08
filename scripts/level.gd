@@ -4,11 +4,7 @@ extends Node2D
 
 @export var room_title := "Room 1"
 @export_range(1, 11) var start_dial := 1
-@export var start_charges := 0
-@export_range(1, 11) var max_dial := 11   # "crank limit" of this room
-@export var overheat_seconds := 0.0       # >0: dial rises by itself every N seconds (F cools it)
-
-var _heat := 0.0
+@export_range(1, 11) var max_dial := 11   # highest dial selectable in this room
 
 
 func _enter_tree() -> void:
@@ -18,7 +14,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	GameState.sync_level(scene_file_path)
-	GameState.setup_room(start_dial, start_charges, max_dial)
+	GameState.setup_room(start_dial, max_dial)
 	if get_node_or_null("Floor") == null:
 		var floor_node = preload("res://scripts/floor.gd").new()
 		floor_node.name = "Floor"
@@ -27,15 +23,6 @@ func _ready() -> void:
 	hud.room_title = room_title
 	add_child(hud)
 	GameState.shake.connect(_on_shake)
-
-
-func _process(delta: float) -> void:
-	if overheat_seconds <= 0.0:
-		return
-	_heat += delta
-	if _heat >= overheat_seconds:
-		_heat = 0.0
-		GameState.heat_up()
 
 
 func _on_shake(amount: float) -> void:

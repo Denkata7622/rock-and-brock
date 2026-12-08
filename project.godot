@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 GameState="*uid://cb3tcmvm4si1c"
 Music="*uid://btlnryma0d6sl"
 Settings="*res://scripts/settings.gd"
+Art="*res://scripts/art.gd"
 
 [display]
 
@@ -35,6 +36,7 @@ window/stretch/mode="canvas_items"
 
 [rendering]
 
+textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

@@ -11,7 +11,8 @@ extends CharacterBody2D
 #   move away from it  -> it follows you (pull)
 #   move sideways      -> it moves with you, same direction
 #   move into it       -> normal push (so it slides/smashes per the dial)
-# Shift kicks the boulder (touching one whole side). Walk into chests / gold doors.
+# Shift/E power-kicks the boulder (touching one whole side): 2-tile fixed burst, 18 stamina.
+# Walk into chests / gold doors.
 
 const TAP_TIME := 0.06     # seconds per tile for a single tap
 const RUN_TIME := 0.09     # seconds per tile while a key is held
@@ -48,7 +49,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dead:
+	if dead or GameState.power_wheel_open:
 		return
 	if _remote_aiming():
 		for a in MOVES:
@@ -62,11 +63,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_released(a):
 			_release(MOVES[a])
 			return
-	if event.is_action_pressed("crank_up"):
-		GameState.crank_up()
-	elif event.is_action_pressed("crank_down"):
-		GameState.crank_down()
-	elif event.is_action_pressed("restart"):
+	if event.is_action_pressed("restart"):
 		GameState.restart_room()
 	elif event.is_action_pressed("kick"):
 		kick_wait = KICK_BUFFER
@@ -98,7 +95,7 @@ func _on_step_done() -> void:
 
 # Called whenever we are free to move: plays a buffered tap, or keeps running.
 func _continue() -> void:
-	if dead or moving or _remote_aiming():
+	if dead or moving or _remote_aiming() or GameState.power_wheel_open:
 		return
 	if buffered != Vector2.ZERO:
 		var d := buffered
@@ -118,6 +115,12 @@ func _physics_process(delta: float) -> void:
 		kick_wait -= delta
 		if _try_kick():
 			kick_wait = 0.0
+
+	if GameState.power_wheel_open:
+		held.clear()
+		buffered = Vector2.ZERO
+		hold_time = 0.0
+		return
 
 	# yellow tint while holding the boulder, blink while invulnerable
 	var tint := Color(1.0, 0.9, 0.5) if _grabbed_boulder() != null else Color(1, 1, 1)
@@ -211,7 +214,8 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 		else:
 			if not grabbed.can_drag(dir):
 				return false                 # wall or tough enemy in front of the boulder
-			grabbed.drag(dir)
+			if not grabbed.drag(dir):
+				return false
 	else:
 		var boulder = occ if (occ != null and occ.is_in_group("boulder")) else null
 		if boulder != null:
@@ -237,12 +241,13 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 # Needs a boulder touching one WHOLE side (up/down/left/right, not a corner) of the tile
 # you are on, or the tile you are walking into. +2 damage, flies 2 tiles at dial 1-2.
 func _try_kick() -> bool:
-	if dead or kick_cd > 0.0:
+	if dead or kick_cd > 0.0 or not GameState.can_afford_kick():
 		return false
 	var from_pos := step_target if moving else global_position
 	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
 		var b = GameState.node_at("boulder", from_pos + d * GameState.TILE)
 		if b != null and b.kick(d):
+			GameState.spend_kick_stamina()
 			kick_cd = KICK_COOLDOWN
 			GameState.shake.emit(2.0)
 			_kick_pose(d)

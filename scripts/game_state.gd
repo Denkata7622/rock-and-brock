@@ -2,7 +2,7 @@ extends Node
 # AUTOLOAD name: GameState  (must be listed BEFORE Music)
 
 signal dial_changed(value: int)
-signal charges_changed(value: int)
+signal stamina_changed(stamina: float, max_stamina: float, lock: float)
 signal shake(amount: float)
 signal hp_changed(hp: int, max_hp: int)
 signal keys_changed(n: int)
@@ -28,6 +28,12 @@ const KEY_COLORS := {
 const BloodScript := preload("res://scripts/blood.gd")
 const RockJrScript := preload("res://scripts/rock_jr.gd")
 const REMOTE_COOLDOWN := 10.0
+const STAMINA_MAX := 100.0
+const STAMINA_COST := [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 30.0, 100.0]
+const KICK_STAMINA_COST := 18.0
+const STAMINA_REGEN := 16.0
+const STAMINA_REGEN_DELAY := 0.9
+const STAMINA_LOCK_TIME := 5.0
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 const END_SCENE := "res://scenes/end_screen.tscn"
 
@@ -48,7 +54,9 @@ var levels: Array[String] = [
 ]
 
 var dial := 1
-var charges := 0
+var stamina := STAMINA_MAX
+var stamina_lock := 0.0
+var stamina_idle := STAMINA_REGEN_DELAY
 var max_dial := 11
 var level_index := 0
 var total_time := 0.0
@@ -70,6 +78,7 @@ var opened_chests := {}    # run-wide: chests whose reward must not repeat
 var step_time := 0.1       # duration of the player's current step; the boulder syncs to it
 var tile_owner := {}       # Vector2i -> enemy / boulder standing in OR moving into that tile
 var room_tiles := Vector2i(20, 11)   # set by camera_rig; one screen-sized room in tiles
+var power_wheel_open := false
 
 
 func _ready() -> void:
@@ -79,8 +88,6 @@ func _ready() -> void:
 	_add_action("move_right", [KEY_D, KEY_RIGHT])
 	_add_action("move_up", [KEY_W, KEY_UP])
 	_add_action("move_down", [KEY_S, KEY_DOWN])
-	_add_action("crank_up", [KEY_J])
-	_add_action("crank_down", [KEY_K])
 	_add_action("restart", [KEY_R])
 	_add_action("grab", [KEY_Q])
 	_add_action("kick", [KEY_E, KEY_SHIFT])
@@ -90,13 +97,39 @@ func _ready() -> void:
 	_add_action("hotbar_1", [KEY_1])
 	_add_action("hotbar_2", [KEY_2])
 	_add_action("hotbar_3", [KEY_3])
-	_add_action("remote_aim", [KEY_F])
+	_add_action("power_wheel", [KEY_F])
+	_add_action("remote_aim", [])
+	_remove_key_from_action("remote_aim", KEY_F)
 	_add_mouse_action("remote_aim", MOUSE_BUTTON_RIGHT)
 
 
 func _process(delta: float) -> void:
 	if remote_cd > 0.0:
 		remote_cd = maxf(remote_cd - delta, 0.0)
+	_update_stamina(delta)
+
+
+func _update_stamina(delta: float) -> void:
+	if stamina_lock > 0.0:
+		stamina_lock = maxf(stamina_lock - delta, 0.0)
+		if stamina_lock <= 0.0:
+			stamina_idle = STAMINA_REGEN_DELAY
+		stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
+		return
+	stamina_idle += delta
+	if stamina_idle >= STAMINA_REGEN_DELAY:
+		var before := stamina
+		stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN * Settings.stamina_regen_mult() * delta)
+		if not is_equal_approx(before, stamina):
+			stamina_changed.emit(stamina, STAMINA_MAX, 0.0)
+
+
+func _remove_key_from_action(action_name: String, key: int) -> void:
+	if not InputMap.has_action(action_name):
+		return
+	for ev in InputMap.action_get_events(action_name):
+		if ev is InputEventKey and ev.physical_keycode == key:
+			InputMap.action_erase_event(action_name, ev)
 
 
 func _add_mouse_action(action_name: String, button: int) -> void:
@@ -214,12 +247,14 @@ func spawn_blood(pos: Vector2, count: int = 12, speed: float = 80.0,
 	b.burst(count, speed, color)
 
 
-# ---------- dial ----------
+# ---------- dial / stamina ----------
 
-func setup_room(start_dial: int, start_charges: int, room_max_dial: int) -> void:
+func setup_room(start_dial: int, room_max_dial: int) -> void:
 	dial = clampi(start_dial, MIN_DIAL, MAX_DIAL)
-	charges = maxi(0, start_charges + Settings.start_charge_bonus())
 	max_dial = clampi(room_max_dial, MIN_DIAL, MAX_DIAL)
+	stamina = STAMINA_MAX
+	stamina_lock = 0.0
+	stamina_idle = STAMINA_REGEN_DELAY
 	hp = hp_max()
 	keys = 0
 	key_counts.clear()
@@ -229,19 +264,67 @@ func setup_room(start_dial: int, start_charges: int, room_max_dial: int) -> void
 	keys_changed.emit(keys)
 	boss_changed.emit(0, 0, "")
 	dial_changed.emit(dial)
-	charges_changed.emit(charges)
+	stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
 
 
-func crank_up() -> bool:
-	if dial >= max_dial or charges <= 0:
-		return false
-	dial += 1
-	charges -= 1
+func set_dial(value: int) -> void:
+	dial = clampi(value, MIN_DIAL, max_dial)
 	dial_changed.emit(dial)
-	charges_changed.emit(charges)
 	if dial >= 9:
 		shake.emit(float(dial - 8))
+
+
+func dial_stamina_cost(value: int = -1) -> float:
+	var d := dial if value < 0 else clampi(value, MIN_DIAL, MAX_DIAL)
+	return STAMINA_COST[d - 1]
+
+
+func can_afford_dial() -> bool:
+	return can_afford_value(dial)
+
+
+func can_afford_value(value: int) -> bool:
+	if stamina_lock > 0.0:
+		return false
+	var d := clampi(value, MIN_DIAL, MAX_DIAL)
+	if d == MAX_DIAL:
+		return stamina > 0.5
+	return stamina + 0.001 >= dial_stamina_cost(d)
+
+
+func spend_dial_stamina() -> bool:
+	if not can_afford_dial():
+		return false
+	if dial == MAX_DIAL:
+		stamina = 0.0
+		stamina_lock = STAMINA_LOCK_TIME
+		stamina_idle = 0.0
+		stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
+		return true
+	var cost := dial_stamina_cost()
+	if cost > 0.0:
+		stamina = maxf(0.0, stamina - cost)
+		stamina_idle = 0.0
+		stamina_changed.emit(stamina, STAMINA_MAX, 0.0)
 	return true
+
+
+func can_afford_kick() -> bool:
+	return stamina_lock <= 0.0 and stamina + 0.001 >= KICK_STAMINA_COST
+
+
+func spend_kick_stamina() -> bool:
+	if not can_afford_kick():
+		return false
+	stamina = maxf(0.0, stamina - KICK_STAMINA_COST)
+	stamina_idle = 0.0
+	stamina_changed.emit(stamina, STAMINA_MAX, 0.0)
+	return true
+
+
+func add_stamina(n: float) -> void:
+	stamina = minf(STAMINA_MAX, stamina + n)
+	stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
 
 
 # ---------- player health, keys, chests ----------
@@ -391,7 +474,7 @@ func use_flask() -> bool:
 	if int(item_counts.get("flask", 0)) <= 0:
 		return false
 	item_counts["flask"] = int(item_counts["flask"]) - 1
-	add_charges(1)
+	add_stamina(50.0)
 	items_changed.emit()
 	return true
 
@@ -467,29 +550,6 @@ func _player_pos() -> Vector2:
 	return p.global_position if p != null else Vector2.ZERO
 
 
-func heat_up() -> void:
-	# free +1 notch (used by the room's Overheat timer)
-	if dial >= max_dial:
-		return
-	dial += 1
-	dial_changed.emit(dial)
-	if dial >= 9:
-		shake.emit(float(dial - 8))
-
-
-func crank_down() -> bool:
-	if dial <= MIN_DIAL:
-		return false
-	dial -= 1
-	dial_changed.emit(dial)
-	return true
-
-
-func add_charges(n: int) -> void:
-	charges += n
-	charges_changed.emit(charges)
-
-
 # ---------- scenes ----------
 
 func sync_level(path: String) -> void:
@@ -513,6 +573,10 @@ func start_game() -> void:
 	has_remote = true
 	rock_jr_ready = true
 	remote_cd = 0.0
+	stamina = STAMINA_MAX
+	stamina_lock = 0.0
+	power_wheel_open = false
+	Engine.time_scale = GAME_SPEED
 	get_tree().change_scene_to_file.call_deferred(levels[0])
 
 

@@ -62,7 +62,13 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(1.0, 0.82, 0.25), false, 2.0)
 
 	var center := size / 2.0
+	var art_id := item_id if kind == "key" else kind
 	if kind == "key":
+		art_id = "key_" + item_id
+	var tex := Art.item_texture(art_id)
+	if tex != null:
+		draw_texture_rect(tex, Rect2(center - Vector2(13, 13), Vector2(26, 26)), false)
+	elif kind == "key":
 		var col: Color = GameState.KEY_COLORS.get(item_id, Color(1.0, 0.85, 0.3))
 		var dark := col.darkened(0.55)
 		draw_rect(Rect2(center + Vector2(-11, -10), Vector2(10, 10)), col)

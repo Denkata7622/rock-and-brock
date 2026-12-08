@@ -56,7 +56,7 @@ def line(x0, y0, x1, y1):
 
 LEVELS = [
     dict(
-        file="01", title="The Cell", rooms=(1, 1), start_dial=1, start_charges=2, max_dial=6,
+        file="01", title="The Cell", rooms=(1, 1), start_dial=1, max_dial=6,
         walls=[(10, y) for y in range(1, 10) if y != 5],
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 16, 2),
@@ -68,7 +68,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="02", title="The Locked Cell", rooms=(1, 1), start_dial=1, start_charges=3, max_dial=7,
+        file="02", title="The Locked Cell", rooms=(1, 1), start_dial=1, max_dial=7,
         walls=[(x, 4) for x in range(1, 19) if x != 9],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 9, 1),
@@ -80,7 +80,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="03", title="Two Cells", rooms=(2, 1), start_dial=1, start_charges=3, max_dial=8,
+        file="03", title="Two Cells", rooms=(2, 1), start_dial=1, max_dial=8,
         doorways=[(19, 5)],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 2),
@@ -92,7 +92,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="04", title="The Workshop", rooms=(1, 1), start_dial=5, start_charges=4, max_dial=11,
+        file="04", title="The Workshop", rooms=(1, 1), start_dial=5, max_dial=11,
         walls=[(10, y) for y in range(1, 10) if y != 5],
         objects=[
             O("player", 3, 7), O("boulder", 7, 5), O("exit", 16, 2),
@@ -104,7 +104,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="05", title="Guard Room", rooms=(1, 1), start_dial=1, start_charges=4, max_dial=9,
+        file="05", title="Guard Room", rooms=(1, 1), start_dial=1, max_dial=9,
         walls=[(x, 4) for x in range(1, 19) if x != 9] + [(4, 1), (4, 3)],
         objects=[
             O("player", 3, 7), O("boulder", 6, 7), O("exit", 9, 1),
@@ -119,7 +119,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="06", title="The Pit", rooms=(1, 1), start_dial=1, start_charges=3, max_dial=10,
+        file="06", title="The Pit", rooms=(1, 1), start_dial=1, max_dial=10,
         walls=[(16, y) for y in range(1, 10) if y != 4],
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 18, 2),
@@ -132,7 +132,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="07", title="Crossroads", rooms=(2, 2), start_dial=1, start_charges=4, max_dial=11,
+        file="07", title="Crossroads", rooms=(2, 2), start_dial=1, max_dial=11,
         doorways=[(19, 5), (9, 10), (29, 10)],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 19),
@@ -149,7 +149,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="08", title="The Cellar", rooms=(2, 2), start_dial=1, start_charges=4, max_dial=9,
+        file="08", title="The Cellar", rooms=(2, 2), start_dial=1, max_dial=9,
         doorways=[(19, 5)],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 2),
@@ -166,8 +166,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="09", title="Antechamber", rooms=(1, 1), start_dial=1, start_charges=6, max_dial=11,
-        overheat_seconds=18.0,
+        file="09", title="Antechamber", rooms=(1, 1), start_dial=1, max_dial=11,
         walls=[(x, 5) for x in range(1, 19) if x not in (9, 15)],
         objects=[
             O("player", 3, 7), O("boulder", 6, 7), O("exit", 9, 1),
@@ -180,7 +179,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="10", title="The Vault", rooms=(2, 1), start_dial=1, start_charges=5, max_dial=10,
+        file="10", title="The Vault", rooms=(2, 1), start_dial=1, max_dial=10,
         doorways=[(19, 5)],
         walls=[(4, 1), (4, 3), (1, 4), (2, 4), (3, 4)],
         objects=[
@@ -199,7 +198,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="11", title="The Gauntlet", rooms=(1, 1), start_dial=6, start_charges=6, max_dial=11,
+        file="11", title="The Gauntlet", rooms=(1, 1), start_dial=6, max_dial=11,
         walls=[(6, y) for y in range(1, 10) if y != 5] + [(13, y) for y in range(1, 10) if y != 5],
         objects=[
             O("player", 2, 7), O("boulder", 3, 7), O("exit", 18, 2),
@@ -213,8 +212,7 @@ LEVELS = [
         ],
     ),
     dict(
-        file="12", title="The Furnace", rooms=(1, 1), start_dial=3, start_charges=8, max_dial=11,
-        overheat_seconds=15.0,
+        file="12", title="The Furnace", rooms=(1, 1), start_dial=3, max_dial=11,
         walls=[(8, 3), (8, 7), (12, 3), (12, 7)],
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 16, 1, require_clear=True),
@@ -305,7 +303,7 @@ def validate(lv, walls, w, h):
 def tile_data(walls):
     data = bytearray(b"\x00\x00")
     for x, y in sorted(walls, key=lambda p: (p[1], p[0])):
-        data += struct.pack("<6H", x, y, 0, 3, 1, 0)
+        data += struct.pack("<6H", x, y, 0, 0, 0, 0)
     return base64.b64encode(data).decode()
 
 
@@ -423,11 +421,8 @@ def write_level(lv, note_index):
         f'script = ExtResource("{ext_id["level"]}")',
         f"room_title = {json.dumps(lv['title'])}",
         f"start_dial = {lv['start_dial']}",
-        f"start_charges = {lv['start_charges']}",
         f"max_dial = {lv['max_dial']}",
     ]
-    if lv.get("overheat_seconds"):
-        header.append(f"overheat_seconds = {lv['overheat_seconds']}")
     header += [
         "",
         '[node name="Walls" type="TileMapLayer" parent="."]',

@@ -1,5 +1,9 @@
 # Rock & Brock — the full game-jam idea
 
+> **Design-history note:** this documents the original pitch. The current build has replaced
+> crank charges with the hold-F power-dial wheel and a stamina economy; see `README.md` for
+> the live controls.
+
 **Extracted from:** `slackdump.sqlite` — channel **#hack-a-club** (`C0CKNAD4PSQ`)
 **Period covered:** 20 Nov 2026 – 2 Dec 2026
 **Volume:** 430 message rows / 421 unique messages, 3 participants

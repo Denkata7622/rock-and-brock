@@ -12,9 +12,9 @@ const RESOLUTIONS := [
 ]
 const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 const DIFFICULTY_DESCRIPTIONS := [
-	"More HP; slower, weaker enemies.",
+	"More HP; slower enemies; faster stamina recovery.",
 	"The intended baseline.",
-	"Tougher, faster enemies; shorter windups; fewer charges.",
+	"Tougher, faster enemies; shorter windups; slower stamina recovery.",
 ]
 
 var resolution := DEFAULT_RESOLUTION
@@ -184,14 +184,14 @@ func invuln_mult() -> float:
 			return 1.0
 
 
-func start_charge_bonus() -> int:
+func stamina_regen_mult() -> float:
 	match difficulty:
 		0:
-			return 2
+			return 1.25
 		2:
-			return -1
+			return 0.8
 		_:
-			return 0
+			return 1.0
 
 
 func boss_hp_mult() -> float:
