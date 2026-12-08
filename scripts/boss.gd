@@ -7,12 +7,11 @@ extends "res://scripts/enemy.gd"
 #   2  below 66%: alternates fan (5) and mortar volley (3)
 #   3  below 33%: bolt ring, mortar volley (5), wide fan (7); moves faster
 # Each phase change: 1.2s invulnerable + a shockwave around the boss. Step away!
-# Boulder damage is capped at damage_cap, so dial 11 is not an instant kill.
+# Dial damage is not capped, but the top dial (23) still cannot one-shot 24 HP.
 # Dies -> restores stamina. Put a "Require Clear" exit behind it.
 
 @export var boss_name := "THE FURNACE"
 @export var boss_hp := 24
-@export var damage_cap := 4
 @export var visual_size := 64.0   # sprite is drawn this many pixels wide; hitbox stays 1 tile
 
 var phase := 1
@@ -50,14 +49,10 @@ func _apply_visuals() -> void:
 				c.shape = rs
 
 
-func would_die(dmg: int) -> bool:
-	return alive and invuln <= 0.0 and hp <= mini(dmg, damage_cap)
-
-
 func take_damage(n: int) -> void:
 	if not alive or invuln > 0.0:
 		return
-	super.take_damage(mini(n, damage_cap))
+	super.take_damage(n)
 	if alive:
 		GameState.boss_changed.emit(hp, max_hp, boss_name)
 		_check_phase()

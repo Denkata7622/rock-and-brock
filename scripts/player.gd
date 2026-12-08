@@ -11,6 +11,8 @@ extends CharacterBody2D
 #   move away from it  -> it follows you (pull)
 #   move sideways      -> it moves with you, same direction
 #   move into it       -> normal push (so it slides/smashes per the dial)
+# Dragging and pulling are FREE: a grabbed rock moves one tile and costs no stamina,
+# regardless of the dial. Only pushing into it spends the dial's stamina.
 # Shift/E power-kicks the boulder (touching one whole side): 2-tile fixed burst, 18 stamina.
 # Walk into chests / gold doors.
 

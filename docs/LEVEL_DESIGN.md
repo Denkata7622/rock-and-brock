@@ -36,7 +36,7 @@ Inside a level's `objects=[...]`, use `O(type, x, y, **properties)`:
 | `note` | ID and text are generated into `lore/` |
 | `collectible` | `item_id`, `label` |
 | `decor` | `kind=0..8` (see below), `flip=True` |
-| `enemy` | `mode` (0 patrol, 1 hunter, 2 ambush, 3 guard) |
+| `enemy` | `mode` (0 patrol, 1 hunter, 2 ambush, 3 guard), `attack` (0 none, 1 melee, 2 charge, 3 shoot, 4 mortar), `max_hp`, `telegraph` |
 | `bishop` | stationary diagonal sniper |
 | `turret` | `mode`, `direction` for fixed turrets |
 | `chest` | `loot` (0 stamina, 1 heal, 2 key, 3 max HP, 4 bandage, 5 stamina flask), `amount` |
@@ -49,11 +49,28 @@ Inside a level's `objects=[...]`, use `O(type, x, y, **properties)`:
 
 - `start_dial` is the dial selected when the room loads.
 - `max_dial` is the highest number available on the F power wheel in that room.
-- There are no crank charges. Every boulder action spends stamina based on the selected
+- There are no crank charges. Pushing the boulder spends stamina based on the selected
   dial; dial 1 is free, dial 11 drains all stamina and locks it for 5 seconds.
+- Grabbing (hold Q) is always free and always behaves like dial 1: one tile, no stamina,
+  whatever the dial is set to. The dial only charges for a push.
 - The power kick is a fixed 18-stamina burst and ignores the dial.
+- Dial abilities (shown on the HUD and in the power wheel): 1–2 push, 3–4 slide, 5–6 smash,
+  7–8 ricochet, 9–10 shockwave, 11 breaks doors and levers.
+- Dial damage is `GameState.DIAL_DAMAGE`: 1, 2, 3, 5, 7, 9, 12, 15, 18, 21, 23. The dial
+  never changes enemy movement speed or turret fire rate; those stay static.
 
 Keep `max_dial` at 6 for early rooms, 8–10 for the middle, and 11 for the late rooms.
+
+## Extra enemies and torches
+
+- `REINFORCEMENTS` in `tools/generate_levels.py` adds enemies on top of the hand-placed ones.
+  Each entry is keyed by level file, so the difficulty curve can be tuned without touching
+  the room layouts above it.
+- `TORCH_SPOTS` places three wall torches per room on the first free spots from that list.
+  Torches are the light sources of the darkness overlay, so a room without them is
+  unreadably dark. Keep at least two light pools per room.
+- `python tools/preview_levels.py [level]` prints an ASCII map with free floor tiles, which is
+  the fastest way to pick coordinates that pass validation.
 
 ## Decor
 

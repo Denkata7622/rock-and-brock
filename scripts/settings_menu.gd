@@ -3,16 +3,21 @@ extends Control
 
 signal closed
 
+const ControlsMenu := preload("res://scripts/controls_menu.gd")
+
 var display_option: OptionButton
 var resolution_option: OptionButton
 var difficulty_option: OptionButton
 var difficulty_desc: Label
 var vsync_check: CheckButton
+var lighting_check: CheckButton
 var volume_slider: HSlider
 var volume_value: Label
 var shake_slider: HSlider
 var shake_value: Label
+var controls_button: Button
 var back_button: Button
+var controls_menu
 
 
 func _ready() -> void:
@@ -32,7 +37,7 @@ func _ready() -> void:
 	add_child(center)
 
 	var panel := Panel.new()
-	panel.custom_minimum_size = Vector2(460, 352)
+	panel.custom_minimum_size = Vector2(460, 340)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.13, 0.13, 0.16, 0.99)
 	style.border_color = Color(0.45, 0.45, 0.52)
@@ -44,20 +49,31 @@ func _ready() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_top", 12)
 	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.add_theme_constant_override("margin_bottom", 12)
 	panel.add_child(margin)
 
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	margin.add_child(box)
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 6)
+	margin.add_child(root)
 
 	var title := Label.new()
 	title.text = "SETTINGS"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 24)
-	box.add_child(title)
+	title.add_theme_font_size_override("font_size", 22)
+	root.add_child(title)
+
+	# everything below the title scrolls, so new options never push the buttons off screen
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(scroll)
+
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 6)
+	scroll.add_child(box)
 
 	display_option = OptionButton.new()
 	display_option.add_item("Windowed")
@@ -94,6 +110,11 @@ func _ready() -> void:
 	vsync_check.toggled.connect(func(on: bool): Settings.set_vsync(on))
 	box.add_child(_row("VSync", vsync_check))
 
+	lighting_check = CheckButton.new()
+	lighting_check.text = "On"
+	lighting_check.toggled.connect(func(on: bool): Settings.set_lighting(on))
+	box.add_child(_row("Mood lighting", lighting_check))
+
 	volume_slider = HSlider.new()
 	volume_slider.min_value = 0.0
 	volume_slider.max_value = 1.0
@@ -123,11 +144,17 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(buttons)
+	root.add_child(buttons)
+
+	controls_button = Button.new()
+	controls_button.text = "Controls"
+	controls_button.custom_minimum_size = Vector2(110, 30)
+	controls_button.pressed.connect(func(): controls_menu.open())
+	buttons.add_child(controls_button)
 
 	var reset := Button.new()
 	reset.text = "Reset"
-	reset.custom_minimum_size = Vector2(110, 30)
+	reset.custom_minimum_size = Vector2(90, 30)
 	reset.pressed.connect(func():
 		Settings.reset_defaults()
 		_sync())
@@ -135,7 +162,7 @@ func _ready() -> void:
 
 	back_button = Button.new()
 	back_button.text = "Back"
-	back_button.custom_minimum_size = Vector2(110, 30)
+	back_button.custom_minimum_size = Vector2(90, 30)
 	back_button.pressed.connect(close)
 	buttons.add_child(back_button)
 
@@ -144,7 +171,11 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.modulate = Color(1, 1, 1, 0.5)
 	hint.add_theme_font_size_override("font_size", 10)
-	box.add_child(hint)
+	root.add_child(hint)
+
+	controls_menu = ControlsMenu.new()
+	add_child(controls_menu)
+	controls_menu.closed.connect(_sync)
 
 	if OS.has_feature("web"):
 		display_option.disabled = true
@@ -179,6 +210,8 @@ func open() -> void:
 
 
 func close(silent: bool = false) -> void:
+	if controls_menu != null:
+		controls_menu.close()
 	visible = false
 	if not silent:
 		closed.emit()
@@ -192,6 +225,8 @@ func _sync() -> void:
 	difficulty_desc.text = Settings.difficulty_description()
 	vsync_check.set_pressed_no_signal(Settings.vsync)
 	vsync_check.text = "On" if Settings.vsync else "Off"
+	lighting_check.set_pressed_no_signal(Settings.lighting)
+	lighting_check.text = "On" if Settings.lighting else "Off"
 	volume_slider.set_value_no_signal(Settings.volume)
 	volume_value.text = "%d%%" % roundi(Settings.volume * 100.0)
 	shake_slider.set_value_no_signal(Settings.shake_scale)
@@ -199,6 +234,10 @@ func _sync() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("ui_cancel"):
+	if not visible:
+		return
+	if controls_menu != null and controls_menu.visible:
+		return
+	if event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()

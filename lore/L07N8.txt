@@ -1,1 +1,1 @@
-A tally of days, ending in a spiral.
+Three corridors, tallied at the mouth. The first says PUSH. The second says DON'T. The third says nothing, and its tally ends in a spiral.

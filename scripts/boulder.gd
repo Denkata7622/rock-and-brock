@@ -1,15 +1,19 @@
 extends CharacterBody2D
 # Scene: Boulder (CharacterBody2D) > Sprite2D, CollisionShape2D (28x28)
 #
-# Damage to enemies scales with the dial (see DAMAGE). An enemy that survives the hit
-# blocks the boulder, so tough enemies take several hits.
-#   1-2   one tile per push (hold Q to grab at any dial)            dmg 1
-#   3-4   slides until it hits something                            dmg 2
-#   5-6   slides, smashes breakable walls                           dmg 3
-#   7-8   like 5-6 + ricochet: turns 90 degrees at a wall (max 2)   dmg 3
-#   9-10  shockwave when it stops (3 dmg within 2.5 tiles, flips levers)   dmg 4
-#   11    unstoppable: also destroys doors and levers               dmg 99 (bosses cap it)
+# Damage to enemies scales steeply with the dial (see GameState.DIAL_DAMAGE). An enemy
+# that survives the hit blocks the boulder, so tough enemies take several hits.
+#   1-2   one tile per push (hold Q to grab at any dial)            dmg 1-2
+#   3-4   slides until it hits something                            dmg 3-5
+#   5-6   slides, smashes breakable walls                           dmg 7-9
+#   7-8   like 5-6 + ricochet: turns 90 degrees at a wall (max 2)   dmg 12-15
+#   9-10  shockwave when it stops (dial damage in 2.5 tiles, flips levers)   dmg 18-21
+#   11    unstoppable: also destroys doors and levers               dmg 23
 # KICK (Shift/E): fixed 2-tile burst, 3 damage, ignores dial; costs 18 stamina.
+#
+# GRAB (hold Q) is the free option: dragging and pulling always move the rock one tile,
+# always cost nothing, and always behave like dial 1, whatever the dial is set to.
+# The dial is only paid for when you PUSH with it.
 #
 # The boulder CLAIMS the tile it stands on and the tile it moves into (GameState.tile_owner),
 # so enemies can't walk through it and it always hits what it runs into.
@@ -18,7 +22,6 @@ const SLIDE_TIME := 0.06
 const MAX_SLIDE := 40
 const MAX_BOUNCES := 2
 const SHOCK_RADIUS := 2.5   # in tiles
-const DAMAGE := [1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 99]
 const KICK_DAMAGE := 3
 const KICK_TILES := 2       # the power kick always launches two tiles
 
@@ -46,7 +49,7 @@ func _step_t() -> float:
 
 
 func _dmg(d: int) -> int:
-	return DAMAGE[clampi(d, 1, 11) - 1]
+	return GameState.dial_damage(d)
 
 
 func _enemy_in(dir: Vector2):
@@ -100,22 +103,20 @@ func _kick_slide(dir: Vector2) -> void:
 	moving = false
 
 
-# Called by the player while holding Q and moving sideways.
+# Called by the player while holding Q and moving sideways. Free: grab moves the rock
+# like dial 1 would, no matter what the dial is set to.
 func can_drag(dir: Vector2) -> bool:
-	var dmg := _dmg(GameState.dial)
-	if moving or not GameState.can_afford_dial():
+	if moving:
 		return false
-	if not _can_enter(dir, false, false, dmg):
-		if _hit_enemy(dir, dmg):
-			GameState.spend_dial_stamina()
+	if not _can_enter(dir, false, false, 1):
+		if _hit_enemy(dir, 1):
+			GameState.shake.emit(1.0)
 		return false
 	return true
 
 
 func drag(dir: Vector2) -> bool:
-	if not GameState.spend_dial_stamina():
-		return false
-	_apply_entry(dir, false, false, _dmg(GameState.dial))   # crushes an enemy it can kill
+	_apply_entry(dir, false, false, 1)   # crush only what a single tile can kill
 	var from_tile := GameState.tile_of(global_position)
 	GameState.claim_tile(from_tile + Vector2i(dir), self)
 	moving = true
@@ -137,9 +138,9 @@ func remote_move(dir: Vector2) -> bool:
 	return true
 
 
-# Called by the player while holding Q and walking directly away.
+# Called by the player while holding Q and walking directly away. Free, like the drag.
 func pull_to(pos: Vector2) -> bool:
-	if moving or not GameState.spend_dial_stamina():
+	if moving:
 		return false
 	var from_tile := GameState.tile_of(global_position)
 	GameState.claim_tile(GameState.tile_of(pos), self)
@@ -191,7 +192,7 @@ func _slide(dir: Vector2, bonus: int = 0, kick_tiles: int = 0) -> void:
 	global_position = GameState.snap(global_position)
 	moving = false
 	if d >= 9:
-		_shockwave()
+		_shockwave(dmg)
 
 
 func _can_enter(dir: Vector2, smashes: bool, unstoppable: bool, dmg: int) -> bool:
@@ -242,11 +243,11 @@ func _bounce_dir(dir: Vector2, smashes: bool, unstoppable: bool, dmg: int) -> Ve
 	return Vector2.ZERO
 
 
-func _shockwave() -> void:
+func _shockwave(dmg: int) -> void:
 	var r := GameState.TILE * SHOCK_RADIUS
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if e.global_position.distance_to(global_position) <= r:
-			e.take_damage(3)
+			e.take_damage(dmg)
 	for l in get_tree().get_nodes_in_group("lever"):
 		if l.global_position.distance_to(global_position) <= r:
 			l.trigger()

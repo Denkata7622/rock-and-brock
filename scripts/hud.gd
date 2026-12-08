@@ -33,11 +33,16 @@ var note_toast: PanelContainer
 var note_label: Label
 var note_tween: Tween
 var remote_hint: Label
+var pa_speaker := ""
+var pa_text := ""
+var pa_panel: PanelContainer
+var pa_label: Label
 var _ui_paused := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10     # above the darkness overlay (layer 5), which sits above the world
 
 	# compact top strip: status only, so the play area stays clear
 	var top_bar := PanelContainer.new()
@@ -167,6 +172,35 @@ func _ready() -> void:
 	note_toast.visible = false
 	add_child(note_toast)
 
+	# gods' PA subtitle: a thin band over the bottom of the room, fades on its own
+	pa_panel = PanelContainer.new()
+	pa_panel.position = Vector2(60, 264)
+	pa_panel.size = Vector2(520, 34)
+	pa_panel.custom_minimum_size = Vector2(520, 34)
+	pa_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pstyle := StyleBoxFlat.new()
+	pstyle.bg_color = Color(0.05, 0.04, 0.07, 0.82)
+	pstyle.border_color = Color(0.52, 0.36, 0.62)
+	pstyle.set_border_width_all(1)
+	pstyle.set_corner_radius_all(2)
+	pa_panel.add_theme_stylebox_override("panel", pstyle)
+	var pmargin := MarginContainer.new()
+	pmargin.add_theme_constant_override("margin_left", 8)
+	pmargin.add_theme_constant_override("margin_top", 3)
+	pmargin.add_theme_constant_override("margin_right", 8)
+	pmargin.add_theme_constant_override("margin_bottom", 3)
+	pa_panel.add_child(pmargin)
+	pa_label = Label.new()
+	pa_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pa_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pa_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pa_label.add_theme_font_size_override("font_size", 10)
+	pa_label.modulate = Color(0.88, 0.8, 1.0, 0.95)
+	pmargin.add_child(pa_label)
+	pa_panel.visible = false
+	pa_panel.modulate = Color(1, 1, 1, 0)
+	add_child(pa_panel)
+
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
 	pause_menu.resume_pressed.connect(_close_ui)
@@ -200,6 +234,23 @@ func _ready() -> void:
 	_on_dial(GameState.dial)
 	_on_stamina(GameState.stamina, GameState.STAMINA_MAX, GameState.stamina_lock)
 	_refresh_hp()
+	_show_pa()
+
+
+func _show_pa() -> void:
+	if pa_text.strip_edges().is_empty():
+		return
+	var who := pa_speaker.strip_edges().to_upper()
+	if who.is_empty():
+		pa_label.text = pa_text
+	else:
+		pa_label.text = "%s: %s" % [who, pa_text]
+	pa_panel.visible = true
+	var tw := create_tween()
+	tw.tween_property(pa_panel, "modulate", Color(1, 1, 1, 1), 0.5)
+	tw.tween_interval(6.0)
+	tw.tween_property(pa_panel, "modulate", Color(1, 1, 1, 0), 1.2)
+	tw.tween_callback(func(): pa_panel.visible = false)
 
 
 func _refresh_hp() -> void:
@@ -225,7 +276,8 @@ func _on_keys(_n: int) -> void:
 
 
 func _on_dial(v: int) -> void:
-	dial_label.text = "DIAL %d (limit %d)" % [v, GameState.max_dial]
+	dial_label.text = "DIAL %d/%d  %s  DMG %d" % [v, GameState.max_dial,
+		GameState.dial_ability(v), GameState.dial_damage(v)]
 
 
 func _on_stamina(value: float, max_value: float, lock: float) -> void:

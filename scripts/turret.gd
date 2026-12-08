@@ -5,7 +5,7 @@ extends StaticBody2D
 # TRACKING  watches for you (line of sight, range_tiles). Shows a red aim line for
 #           `telegraph` seconds, locks aim 0.2s before firing, and aims lead_tiles
 #           AHEAD of where you are walking. Keep moving or hide behind the boulder.
-# Bolts stop at walls and at the boulder. Everything fires faster as the dial goes up.
+# Bolts stop at walls and at the boulder. Fire rate is static: the dial never speeds turrets up.
 
 enum Mode { FIXED, TRACKING }
 
@@ -76,7 +76,7 @@ func _draw() -> void:
 
 
 func _cooldown() -> float:
-	return interval * Settings.cooldown_mult() / (1.0 + (GameState.dial - 1) * 0.1)
+	return interval * Settings.cooldown_mult()
 
 
 func _aim_at(p) -> Vector2:

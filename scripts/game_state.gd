@@ -36,6 +36,30 @@ const STAMINA_REGEN_DELAY := 0.9
 const STAMINA_LOCK_TIME := 5.0
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 const END_SCENE := "res://scenes/end_screen.tscn"
+const SAVE_PATH := "user://save.cfg"
+const SAVE_VERSION := 1
+
+# Boulder damage per dial. High dials hit MUCH harder: dial 11 is 23x dial 1, while
+# remaining just short of the boss's 24 HP so it is strong but never an instant kill.
+const DIAL_DAMAGE := [1, 2, 3, 5, 7, 9, 12, 15, 18, 21, 23]
+
+# What each dial setting does to a push. The HUD and the power wheel both read these,
+# so the player can see what they are paying stamina for.
+const DIAL_ABILITY := ["PUSH", "PUSH", "SLIDE", "SLIDE", "SMASH", "SMASH",
+	"RICOCHET", "RICOCHET", "SHOCK", "SHOCK", "BREAK"]
+const DIAL_ABILITY_NOTE := [
+	"one tile per push, no stamina",
+	"one tile per push, no stamina",
+	"slides until it hits something",
+	"slides until it hits something",
+	"slides, smashes cracked walls",
+	"slides, smashes cracked walls",
+	"ricochets off one wall, twice",
+	"ricochets off one wall, twice",
+	"shockwave when it stops, flips levers",
+	"shockwave when it stops, flips levers",
+	"unstoppable: doors and levers too",
+]
 
 # Add your rooms here, in play order.
 var levels: Array[String] = [
@@ -265,6 +289,7 @@ func setup_room(start_dial: int, room_max_dial: int) -> void:
 	boss_changed.emit(0, 0, "")
 	dial_changed.emit(dial)
 	stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
+	save_run()     # every room start is a save point
 
 
 func set_dial(value: int) -> void:
@@ -277,6 +302,21 @@ func set_dial(value: int) -> void:
 func dial_stamina_cost(value: int = -1) -> float:
 	var d := dial if value < 0 else clampi(value, MIN_DIAL, MAX_DIAL)
 	return STAMINA_COST[d - 1]
+
+
+func dial_damage(value: int = -1) -> int:
+	var d := dial if value < 0 else clampi(value, MIN_DIAL, MAX_DIAL)
+	return DIAL_DAMAGE[d - 1]
+
+
+func dial_ability(value: int = -1) -> String:
+	var d := dial if value < 0 else clampi(value, MIN_DIAL, MAX_DIAL)
+	return DIAL_ABILITY[d - 1]
+
+
+func dial_ability_note(value: int = -1) -> String:
+	var d := dial if value < 0 else clampi(value, MIN_DIAL, MAX_DIAL)
+	return DIAL_ABILITY_NOTE[d - 1]
 
 
 func can_afford_dial() -> bool:
@@ -583,10 +623,114 @@ func start_game() -> void:
 func next_level() -> void:
 	level_index += 1
 	if level_index >= levels.size():
+		clear_save()
 		get_tree().change_scene_to_file.call_deferred(END_SCENE)
 	else:
+		save_run()
 		get_tree().change_scene_to_file.call_deferred(levels[level_index])
 
 
 func go_menu() -> void:
+	save_run()
 	get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
+
+
+# ---------- saves ----------
+# One slot, written every time a room starts, so closing the game mid-run resumes at the
+# start of the room you were in. Rooms always begin at full HP, so health is not stored.
+
+func has_save() -> bool:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return false
+	return int(cf.get_value("run", "version", 0)) == SAVE_VERSION
+
+
+func saved_room_index() -> int:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return -1
+	if int(cf.get_value("run", "version", 0)) != SAVE_VERSION:
+		return -1
+	return clampi(int(cf.get_value("run", "level_index", 0)), 0, levels.size() - 1)
+
+
+func save_run() -> void:
+	if levels.is_empty():
+		return
+	if level_index < 0 or level_index >= levels.size():
+		clear_save()   # the run is finished; do not leave a resume point behind
+		return
+	var cf := ConfigFile.new()
+	cf.set_value("run", "version", SAVE_VERSION)
+	cf.set_value("run", "level_index", clampi(level_index, 0, levels.size() - 1))
+	cf.set_value("run", "total_time", total_time)
+	cf.set_value("run", "hp_bonus", hp_bonus)
+	cf.set_value("run", "notes", notes)
+	cf.set_value("run", "collectibles", collectibles)
+	cf.set_value("run", "secrets", secrets)
+	cf.set_value("run", "items", item_counts)
+	cf.set_value("run", "has_remote", has_remote)
+	cf.set_value("run", "opened_chests", opened_chests)
+	var err := cf.save(SAVE_PATH)
+	if err != OK:
+		push_warning("Rock & Brock: could not write the save file (%s)" % error_string(err))
+
+
+func load_run() -> bool:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return false
+	if int(cf.get_value("run", "version", 0)) != SAVE_VERSION:
+		return false
+	level_index = clampi(int(cf.get_value("run", "level_index", 0)), 0, levels.size() - 1)
+	total_time = float(cf.get_value("run", "total_time", 0.0))
+	hp_bonus = int(cf.get_value("run", "hp_bonus", 0))
+	notes.clear()
+	note_ids.clear()
+	for note in cf.get_value("run", "notes", []):
+		if note is Dictionary and note.has("id"):
+			notes.append({"id": str(note["id"]), "text": str(note.get("text", ""))})
+			note_ids[str(note["id"])] = true
+	collectibles.clear()
+	collectible_ids.clear()
+	for item in cf.get_value("run", "collectibles", []):
+		if item is Dictionary and item.has("id"):
+			collectibles.append({"id": str(item["id"]), "label": str(item.get("label", "Relic"))})
+			collectible_ids[str(item["id"])] = true
+	secrets.clear()
+	secret_ids.clear()
+	for secret in cf.get_value("run", "secrets", []):
+		if secret is Dictionary and secret.has("id"):
+			secrets.append({"id": str(secret["id"]), "name": str(secret.get("name", "Hidden chamber"))})
+			secret_ids[str(secret["id"])] = true
+	item_counts = {"bandage": 1, "flask": 0}
+	var stored_items = cf.get_value("run", "items", {})
+	if stored_items is Dictionary:
+		for key in stored_items.keys():
+			item_counts[str(key)] = int(stored_items[key])
+	has_remote = bool(cf.get_value("run", "has_remote", true))
+	opened_chests = {}
+	var chests = cf.get_value("run", "opened_chests", {})
+	if chests is Dictionary:
+		opened_chests = chests.duplicate()
+	rock_jr_ready = true
+	remote_cd = 0.0
+	stamina = STAMINA_MAX
+	stamina_lock = 0.0
+	stamina_idle = STAMINA_REGEN_DELAY
+	dial = MIN_DIAL
+	power_wheel_open = false
+	Engine.time_scale = GAME_SPEED
+	notes_changed.emit(notes.size())
+	collectibles_changed.emit(collectibles.size())
+	secrets_changed.emit(secrets.size())
+	items_changed.emit()
+	get_tree().change_scene_to_file.call_deferred(levels[level_index])
+	return true
+
+
+func clear_save() -> void:
+	var dir := DirAccess.open("user://")
+	if dir != null and dir.file_exists("save.cfg"):
+		dir.remove("save.cfg")

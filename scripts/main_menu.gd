@@ -24,8 +24,16 @@ func _ready() -> void:
     title.add_theme_font_size_override("font_size", 32)
     box.add_child(title)
 
+    var continue_button: Button = null
+    if GameState.has_save():
+        var room := GameState.saved_room_index() + 1
+        continue_button = Button.new()
+        continue_button.text = "Continue  (room %d of %d)" % [room, GameState.levels.size()]
+        continue_button.pressed.connect(_on_continue)
+        box.add_child(continue_button)
+
     var play := Button.new()
-    play.text = "Play"
+    play.text = "New game" if continue_button != null else "Play"
     play.pressed.connect(_on_play)
     box.add_child(play)
 
@@ -42,14 +50,31 @@ func _ready() -> void:
 
     settings_menu = SettingsMenu.new()
     add_child(settings_menu)
-    settings_menu.closed.connect(func(): play.grab_focus())
+    settings_menu.closed.connect(_focus_first)
+    _focus_first()
 
-    play.grab_focus()
+
+func _focus_first() -> void:
+    var buttons := []
+    for child in get_children():
+        if child is CenterContainer:
+            for inner in child.get_children():
+                for button in inner.get_children():
+                    if button is Button:
+                        buttons.append(button)
+    if not buttons.is_empty():
+        buttons[0].grab_focus()
 
 
 func _on_play() -> void:
     Music.start()
     GameState.start_game()
+
+
+func _on_continue() -> void:
+    Music.start()
+    if not GameState.load_run():
+        GameState.start_game()
 
 
 func _on_settings() -> void:

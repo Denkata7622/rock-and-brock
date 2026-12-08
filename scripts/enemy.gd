@@ -16,7 +16,7 @@ extends CharacterBody2D
 #   MORTAR  long range: marks your tile, explodes after ~1s. Nothing blocks it, so MOVE
 #
 # Boulder damage scales with the dial. Hitting an enemy interrupts its attack.
-# They get faster as the dial goes up.
+# Enemy movement speed is static: the dial never speeds enemies up.
 
 enum Mode { PATROL, HUNTER, AMBUSH, GUARD }
 enum Attack { NONE, MELEE, CHARGE, SHOOT, MORTAR }
@@ -36,7 +36,6 @@ const KeyPickupScript := preload("res://scripts/key_pickup.gd")
 @export var sight_tiles := 8             # GUARD
 @export var alert_time := 5.0            # GUARD
 @export var ambush_lead := 3             # AMBUSH
-@export var speeds_up_with_dial := true
 @export_group("Attack")
 @export var attack_range := 7            # tiles
 @export var attack_cooldown := 2.5
@@ -344,8 +343,6 @@ func _step(dir: Vector2) -> void:
 		wait = 0.15                       # someone got there first
 		return
 	var t := step_time * Settings.enemy_step_mult()
-	if speeds_up_with_dial:
-		t = step_time * Settings.enemy_step_mult() / (1.0 + (GameState.dial - 1) * 0.12)   # dial 11 = 2.2x faster
 	moving = true
 	move_tween = create_tween()
 	move_tween.tween_property(self, "global_position", global_position + dir * GameState.TILE, t)

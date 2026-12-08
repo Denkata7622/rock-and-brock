@@ -225,6 +225,93 @@ LEVELS = [
     ),
 ]
 
+# The gods' PA announcement played when the room starts. Shown as a subtitle by the
+# HUD, then faded out. Same table as section 11 of the lore bible.
+PA_LINES = {
+    "01": ("VEYRA", "Attention, Stone Operator. Your sentence has resumed. Please remain calm."),
+    "02": ("VEYRA", "The door is locked for your convenience. Thank you for your patience."),
+    "03": ("VEYRA", "Cell 7,203 is marked occupied. We do not know by whom."),
+    "04": ("VEYRA", "You are in an unauthorised room. This will not help."),
+    "05": ("ORSK", "You have mud on the carpet."),
+    "06": ("VEYRA", "The Board has been informed of your progress. The odds are unchanged."),
+    "07": ("VEYRA", "Reminder: the summit is not a destination. It is a punishment."),
+    "08": ("IXALUNE", "Please do not touch the pipes. They are load-bearing."),
+    "09": ("VEYRA", "You are early. Nobody is ever early."),
+    "10": ("ORSK", "All of this is property of the Stone. Please return what you are carrying."),
+    "11": ("VEYRA", "Final warning. The Gallery is not open to the condemned."),
+    "12": ("IXALUNE", "Thank you for visiting the engine. Mind the heat."),
+}
+
+# Extra enemies per level. The generator appends these to each level's objects, so the
+# difficulty curve can be tuned here without touching the room layouts above.
+# attack: 0 none, 1 melee, 2 charge, 3 shoot, 4 mortar. mode: 0 patrol, 1 hunter, 2 ambush, 3 guard.
+REINFORCEMENTS = {
+    "01": [
+        O("enemy", 13, 3),
+        O("enemy", 16, 5),
+    ],
+    "02": [
+        O("enemy", 13, 2),
+        O("enemy", 5, 2, mode=3),
+    ],
+    "03": [
+        O("enemy", 24, 2),
+        O("enemy", 33, 7),
+        O("enemy", 28, 9, mode=2),
+    ],
+    "04": [
+        O("enemy", 8, 3, attack=1),
+        O("enemy", 14, 6, attack=1),
+        O("enemy", 17, 4),
+    ],
+    "05": [
+        O("enemy", 7, 5),
+        O("enemy", 13, 3, mode=3, attack=1),
+        O("enemy", 17, 6, attack=1),
+    ],
+    "06": [
+        O("enemy", 7, 2),
+        O("enemy", 13, 8, attack=1),
+        O("enemy", 4, 5, mode=2),
+    ],
+    "07": [
+        O("enemy", 25, 12),
+        O("enemy", 22, 4, attack=2),
+        O("enemy", 8, 14, mode=3, attack=1),
+        O("enemy", 33, 8),
+    ],
+    "08": [
+        O("enemy", 10, 12),
+        O("enemy", 25, 2, attack=2),
+        O("enemy", 33, 12, mode=2),
+        O("enemy", 20, 18, attack=1),
+    ],
+    "09": [
+        O("enemy", 13, 2),
+        O("enemy", 16, 6, attack=3),
+        O("enemy", 2, 8, mode=2, attack=1),
+    ],
+    "10": [
+        O("enemy", 8, 2, attack=2),
+        O("enemy", 24, 5, attack=3),
+        O("enemy", 33, 5, mode=3, attack=2),
+    ],
+    "11": [
+        O("enemy", 3, 6, attack=1),
+        O("enemy", 9, 4, attack=2),
+        O("enemy", 16, 6, attack=3),
+    ],
+    "12": [
+        O("enemy", 2, 5, attack=2),
+        O("enemy", 17, 5, attack=3),
+        O("enemy", 10, 2, mode=2, attack=1),
+    ],
+}
+
+# Wall torches: three per room, on the first free spots from this list. They are the light
+# sources the darkness overlay uses, so every room needs a few.
+TORCH_SPOTS = [(3, 1), (16, 1), (3, 9), (16, 9), (9, 1), (9, 9), (12, 1), (12, 9)]
+
 META = {
     "player": ("PackedScene", "res://scenes/player.tscn", "Player"),
     "boulder": ("PackedScene", "res://scenes/boulder.tscn", "boulder"),
@@ -300,6 +387,27 @@ def validate(lv, walls, w, h):
     return errs
 
 
+def add_torches(lv, walls, w, h):
+    """Drop three wall torches into every room, on the first free candidate spots."""
+    occupied = {(ob["x"], ob["y"]) for ob in lv["objects"]}
+    rx, ry = lv["rooms"]
+    for room_y in range(ry):
+        for room_x in range(rx):
+            ox, oy = room_x * 20, room_y * 11
+            placed = 0
+            for dx, dy in TORCH_SPOTS:
+                if placed >= 3:
+                    break
+                x, y = ox + dx, oy + dy
+                if not (0 <= x < w and 0 <= y < h):
+                    continue
+                if (x, y) in walls or (x, y) in occupied:
+                    continue
+                lv["objects"].append(O("decor", x, y, kind=1))
+                occupied.add((x, y))
+                placed += 1
+
+
 def tile_data(walls):
     data = bytearray(b"\x00\x00")
     for x, y in sorted(walls, key=lambda p: (p[1], p[0])):
@@ -328,8 +436,12 @@ def node_props(ob):
         props.append(f'note_id = "{ob["note_id"]}"')
     elif t == "enemy":
         props.append(f'mode = {ob.get("mode", 1)}')
+        if ob.get("attack"):
+            props.append(f"attack = {ob['attack']}")
         if ob.get("max_hp"):
             props.append(f'max_hp = {ob["max_hp"]}')
+        if ob.get("telegraph"):
+            props.append(f'telegraph = {ob["telegraph"]}')
         if ob.get("drops_key"):
             props.append(f'drops_key = "{ob["drops_key"]}"')
     elif t == "turret":
@@ -363,7 +475,13 @@ def node_props(ob):
 def write_level(lv, note_index):
     w = lv["rooms"][0] * 20
     h = lv["rooms"][1] * 11
+    if not lv.get("_prepared"):
+        lv["objects"].extend(REINFORCEMENTS.get(lv["file"], []))
+        lv["_prepared"] = True
     walls = build_walls(lv, w, h)
+    if not lv.get("_torched"):
+        add_torches(lv, walls, w, h)
+        lv["_torched"] = True
     errs = validate(lv, walls, w, h)
     if errs:
         raise SystemExit(f"level {lv['file']} invalid:\n  " + "\n  ".join(errs))
@@ -381,7 +499,7 @@ def write_level(lv, note_index):
     used = {"level", "tiles", "camera"}
     for ob in lv["objects"]:
         used.add(ob["t"])
-    ext_order = list(used)
+    ext_order = sorted(used)   # sorted: the same level always generates byte-identically
     ext_id = {name: f"{i}_{name}" for i, name in enumerate(ext_order)}
     ext_lines = []
     for name in ext_order:
@@ -423,6 +541,10 @@ def write_level(lv, note_index):
         f"start_dial = {lv['start_dial']}",
         f"max_dial = {lv['max_dial']}",
     ]
+    speaker, pa_line = PA_LINES.get(lv["file"], ("", ""))
+    if pa_line:
+        header.append(f"pa_speaker = {json.dumps(speaker)}")
+        header.append(f"pa_line = {json.dumps(pa_line)}")
     header += [
         "",
         '[node name="Walls" type="TileMapLayer" parent="."]',

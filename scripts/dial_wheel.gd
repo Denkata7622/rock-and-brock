@@ -99,19 +99,26 @@ func _draw() -> void:
 
 	var cost := GameState.dial_stamina_cost(selected)
 	var cost_text := "ALL STAMINA + 5s LOCK" if selected == GameState.MAX_DIAL else "COST %d STAMINA" % int(cost)
+	cost_text += "   DMG %d" % GameState.dial_damage(selected)
 	draw_string(font, center + Vector2(-92, -10), "POWER DIAL",
 		HORIZONTAL_ALIGNMENT_CENTER, 184, 15, Color(0.85, 0.8, 0.68))
 	draw_string(font, center + Vector2(-30, 30), str(selected),
 		HORIZONTAL_ALIGNMENT_CENTER, 60, 42, hot)
 	draw_string(font, center + Vector2(-100, 50), cost_text,
 		HORIZONTAL_ALIGNMENT_CENTER, 200, 10, Color(0.85, 0.85, 0.9))
-	draw_string(font, center + Vector2(-110, 68),
+	draw_string(font, center + Vector2(-150, 68),
+		"%s \u2014 %s" % [GameState.dial_ability(selected), GameState.dial_ability_note(selected)],
+		HORIZONTAL_ALIGNMENT_CENTER, 300, 10, Color(1.0, 0.82, 0.45))
+	draw_string(font, center + Vector2(-110, 88),
 		"STAMINA %d / %d" % [int(GameState.stamina), int(GameState.STAMINA_MAX)],
 		HORIZONTAL_ALIGNMENT_CENTER, 220, 10, Color(0.7, 0.8, 0.9))
 	if GameState.stamina_lock > 0.0:
-		draw_string(font, center + Vector2(-100, 86),
+		draw_string(font, center + Vector2(-100, 106),
 			"EXHAUSTED %.1fs" % GameState.stamina_lock,
 			HORIZONTAL_ALIGNMENT_CENTER, 200, 11, Color(1.0, 0.35, 0.25))
+	draw_string(font, center + Vector2(-160, 124),
+		"Grab (Q) drags the rock for free at any dial",
+		HORIZONTAL_ALIGNMENT_CENTER, 320, 9, Color(0.72, 0.72, 0.8))
 	draw_string(font, center + Vector2(-140, -radius - 8),
 		"Move / arrow keys or hover  |  release F to lock in",
 		HORIZONTAL_ALIGNMENT_CENTER, 280, 10, Color(0.8, 0.8, 0.86))

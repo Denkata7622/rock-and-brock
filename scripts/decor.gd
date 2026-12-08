@@ -13,6 +13,9 @@ var t := 0.0
 func _ready() -> void:
 	modulate = tint
 	z_index = -3 if kind == 7 else -1
+	if kind == 1:
+		# wall torches are the light sources the darkness overlay looks for
+		add_to_group("torch")
 	queue_redraw()
 
 

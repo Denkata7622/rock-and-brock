@@ -5,6 +5,9 @@ extends Node2D
 @export var room_title := "Room 1"
 @export_range(1, 11) var start_dial := 1
 @export_range(1, 11) var max_dial := 11   # highest dial selectable in this room
+# Optional gods' PA announcement, shown as a subtitle when the room starts.
+@export var pa_speaker := ""
+@export_multiline var pa_line := ""
 
 
 func _enter_tree() -> void:
@@ -21,7 +24,10 @@ func _ready() -> void:
 		add_child(floor_node)
 	var hud := preload("res://scripts/hud.gd").new()
 	hud.room_title = room_title
+	hud.pa_speaker = pa_speaker
+	hud.pa_text = pa_line
 	add_child(hud)
+	add_child(preload("res://scripts/darkness.gd").new())
 	GameState.shake.connect(_on_shake)
 
 
