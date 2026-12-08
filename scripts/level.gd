@@ -11,9 +11,18 @@ extends Node2D
 var _heat := 0.0
 
 
+func _enter_tree() -> void:
+	# drop stale tile claims from the previous room before the new occupants claim theirs
+	GameState.tile_owner.clear()
+
+
 func _ready() -> void:
 	GameState.sync_level(scene_file_path)
 	GameState.setup_room(start_dial, start_charges, max_dial)
+	if get_node_or_null("Floor") == null:
+		var floor_node = preload("res://scripts/floor.gd").new()
+		floor_node.name = "Floor"
+		add_child(floor_node)
 	var hud := preload("res://scripts/hud.gd").new()
 	hud.room_title = room_title
 	add_child(hud)
@@ -30,8 +39,12 @@ func _process(delta: float) -> void:
 
 
 func _on_shake(amount: float) -> void:
-	var cam := get_node_or_null("Camera2D") as Camera2D
+	var cam := get_viewport().get_camera_2d()
 	if cam == null:
+		return
+	# camera_rig owns the shake offset; a plain Camera2D gets the fallback tween
+	if cam.has_method("add_shake"):
+		cam.add_shake(amount)
 		return
 	var tw := create_tween()
 	for i in 6:

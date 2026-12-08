@@ -1,0 +1,1 @@
+A tally of days, ending in a spiral.

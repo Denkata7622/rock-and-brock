@@ -9,6 +9,8 @@ extends StaticBody2D
 
 enum Mode { FIXED, TRACKING }
 
+const BoltScript := preload("res://scripts/bolt.gd")
+
 @export var mode: Mode = Mode.FIXED
 @export var direction := Vector2.RIGHT   # FIXED only
 @export var interval := 2.0
@@ -16,40 +18,13 @@ enum Mode { FIXED, TRACKING }
 @export var telegraph := 0.6             # TRACKING: warning time
 @export var lead_tiles := 1.0            # TRACKING: how far ahead of you it aims
 @export var range_tiles := 10
+@export var damage := 1
+@export var bolt_speed := 150.0
 
 var timer := 0.0
 var charging := false
 var aim := Vector2.RIGHT
 var aim_len := 0.0
-
-
-class Bolt extends Node2D:
-	var dir := Vector2.RIGHT
-	var speed := 150.0
-	var life := 4.0
-
-	func _draw() -> void:
-		draw_circle(Vector2.ZERO, 5.0, Color(1.0, 0.8, 0.2))
-
-	func _physics_process(delta: float) -> void:
-		life -= delta
-		if life <= 0.0:
-			queue_free()
-			return
-		var to := global_position + dir * speed * delta
-		var q := PhysicsRayQueryParameters2D.create(global_position, to, 1)
-		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
-			queue_free()
-			return
-		if GameState.node_at("boulder", to) != null:
-			queue_free()
-			return
-		var p = get_tree().get_first_node_in_group("player")
-		if p != null and not p.dead and p.global_position.distance_to(to) < 12.0:
-			p.die()
-			queue_free()
-			return
-		global_position = to
 
 
 func _ready() -> void:
@@ -60,6 +35,10 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var p = get_tree().get_first_node_in_group("player")
+	var ppos: Vector2 = p.step_target if (p != null and p.moving) else (p.global_position if p != null else Vector2.ZERO)
+	if p == null or p.dead or not GameState.same_room(global_position, ppos):
+		return
 	timer -= delta
 
 	if mode == Mode.FIXED:
@@ -68,7 +47,6 @@ func _physics_process(delta: float) -> void:
 			_fire(direction)
 		return
 
-	var p = get_tree().get_first_node_in_group("player")
 	if charging:
 		if timer > 0.2 and p != null:
 			aim = _aim_at(p)             # aim keeps tracking until 0.2s before the shot
@@ -86,7 +64,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _can_see(p.global_position):
 		charging = true
-		timer = telegraph
+		timer = telegraph * Settings.telegraph_mult()
 		aim = _aim_at(p)
 		aim_len = _ray_len(aim)
 		modulate = Color(1.0, 0.5, 0.5)
@@ -98,7 +76,7 @@ func _draw() -> void:
 
 
 func _cooldown() -> float:
-	return interval / (1.0 + (GameState.dial - 1) * 0.1)
+	return interval * Settings.cooldown_mult() / (1.0 + (GameState.dial - 1) * 0.1)
 
 
 func _aim_at(p) -> Vector2:
@@ -132,7 +110,9 @@ func _can_see(pos: Vector2) -> bool:
 
 
 func _fire(dir: Vector2) -> void:
-	var bolt := Bolt.new()
-	bolt.dir = dir.normalized()
-	get_parent().add_child(bolt)
-	bolt.global_position = global_position + bolt.dir * 26.0
+	var b := BoltScript.new()
+	b.dir = dir.normalized()
+	b.speed = bolt_speed
+	b.damage = damage
+	get_parent().add_child(b)
+	b.global_position = global_position + b.dir * 26.0

@@ -1,20 +1,26 @@
 extends CharacterBody2D
 # Scene: Boulder (CharacterBody2D) > Sprite2D, CollisionShape2D (28x28)
 #
-# Dial behaviour:
-#   ALL   crushes any enemy it moves into (push, drag or slide)
-#   1-2   one tile per push (hold Q to grab: dial 1-2 only)
-#   3-4   slides until it hits something
-#   5-6   slides, smashes breakable walls
-#   7-8   same as 5-6 + ricochet: turns 90 degrees at a wall (max 2 bounces)
-#   9-10  same as 7-8 off, shockwave when it stops (kills enemies, flips levers within 2.5 tiles)
-#   11    unstoppable: also destroys doors and levers in its path
+# Damage to enemies scales with the dial (see DAMAGE). An enemy that survives the hit
+# blocks the boulder, so tough enemies take several hits.
+#   1-2   one tile per push (hold Q to grab at any dial)            dmg 1
+#   3-4   slides until it hits something                            dmg 2
+#   5-6   slides, smashes breakable walls                           dmg 3
+#   7-8   like 5-6 + ricochet: turns 90 degrees at a wall (max 2)   dmg 3
+#   9-10  shockwave when it stops (3 dmg within 2.5 tiles, flips levers)   dmg 4
+#   11    unstoppable: also destroys doors and levers               dmg 99 (bosses cap it)
+# KICK (Shift, player touching a whole side): +2 damage. At dial 1-2 it flies 2 tiles.
+#
+# The boulder CLAIMS the tile it stands on and the tile it moves into (GameState.tile_owner),
+# so enemies can't walk through it and it always hits what it runs into.
 
-const STEP_TIME := 0.12
 const SLIDE_TIME := 0.06
 const MAX_SLIDE := 40
 const MAX_BOUNCES := 2
 const SHOCK_RADIUS := 2.5   # in tiles
+const DAMAGE := [1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 99]
+const KICK_BONUS := 2
+const KICK_TILES := 2       # tiles a kick flies at dial 1-2
 
 var moving := false
 
@@ -24,6 +30,7 @@ func _ready() -> void:
 	collision_layer = 1 << 2   # layer 3
 	collision_mask = 1         # walls only
 	global_position = GameState.snap(global_position)
+	GameState.claim_tile(GameState.tile_of(global_position), self)
 	GameState.dial_changed.connect(_on_dial_changed)
 	_on_dial_changed(GameState.dial)
 
@@ -34,66 +41,127 @@ func _on_dial_changed(value: int) -> void:
 	modulate = Color(1, 1, 1).lerp(Color(1.0, 0.25, 0.15), t)
 
 
+func _step_t() -> float:
+	return GameState.step_time * 0.9
+
+
+func _dmg(d: int) -> int:
+	return DAMAGE[clampi(d, 1, 11) - 1]
+
+
+func _enemy_in(dir: Vector2):
+	var o = GameState.occupant_at(GameState.tile_of(global_position) + Vector2i(dir), self)
+	if o != null and o.is_in_group("enemy"):
+		return o
+	return null
+
+
 # Called by the player. Returns true if the boulder moved.
 func push(dir: Vector2) -> bool:
 	if moving:
 		return false
 	var d := GameState.dial
-	if not _can_enter(dir, d >= 5, d == 11):
+	var dmg := _dmg(d)
+	if not _can_enter(dir, d >= 5, d == 11, dmg):
+		_hit_enemy(dir, dmg)
 		return false
 	_slide(dir)
 	return true
 
 
+# Called by the player on Shift. Returns true if it moved or hit something.
+func kick(dir: Vector2) -> bool:
+	if moving:
+		return false
+	var d := GameState.dial
+	var dmg := _dmg(d) + KICK_BONUS
+	if not _can_enter(dir, d >= 5, d == 11, dmg):
+		return _hit_enemy(dir, dmg)
+	_slide(dir, KICK_BONUS, KICK_TILES)
+	return true
+
+
 # Called by the player while holding Q and moving sideways.
 func can_drag(dir: Vector2) -> bool:
-	return not moving and _can_enter(dir, false, false)
+	var dmg := _dmg(GameState.dial)
+	if moving:
+		return false
+	if not _can_enter(dir, false, false, dmg):
+		_hit_enemy(dir, dmg)
+		return false
+	return true
 
 
 func drag(dir: Vector2) -> void:
-	_apply_entry(dir, false, false)   # crushes an enemy on the tile it enters
+	_apply_entry(dir, false, false, _dmg(GameState.dial))   # crushes an enemy it can kill
+	var from_tile := GameState.tile_of(global_position)
+	GameState.claim_tile(from_tile + Vector2i(dir), self)
 	moving = true
 	var tw := create_tween()
-	tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, STEP_TIME)
-	tw.finished.connect(func(): moving = false)
+	tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, _step_t())
+	tw.finished.connect(_finish_move.bind(from_tile))
+
+
+# Called by the Remote item: moves exactly one tile, regardless of dial slide rules.
+func remote_move(dir: Vector2) -> bool:
+	if moving:
+		return false
+	if not can_drag(dir):
+		return false
+	drag(dir)
+	GameState.shake.emit(1.2)
+	return true
 
 
 # Called by the player while holding Q and walking directly away.
 func pull_to(pos: Vector2) -> bool:
 	if moving:
 		return false
+	var from_tile := GameState.tile_of(global_position)
+	GameState.claim_tile(GameState.tile_of(pos), self)
 	moving = true
 	var tw := create_tween()
-	tw.tween_property(self, "global_position", pos, STEP_TIME)
-	tw.finished.connect(func(): moving = false)
+	tw.tween_property(self, "global_position", pos, _step_t())
+	tw.finished.connect(_finish_move.bind(from_tile))
 	return true
 
 
-func _slide(dir: Vector2) -> void:
+func _finish_move(from_tile: Vector2i) -> void:
+	moving = false
+	GameState.release_tile(from_tile, self)
+
+
+func _slide(dir: Vector2, bonus: int = 0, kick_tiles: int = 0) -> void:
 	moving = true
 	var d := GameState.dial            # dial is locked in for this whole move
+	var dmg := _dmg(d) + bonus
 	var slides := d >= 3
 	var smashes := d >= 5
 	var ricochets := d == 7 or d == 8
 	var unstoppable := d == 11
-	var max_steps := MAX_SLIDE if slides else 1
+	var fast := slides or kick_tiles > 0
+	var max_steps := MAX_SLIDE if slides else maxi(kick_tiles, 1)
 	var bounces := 0
 	var steps := 0
 
 	while steps < max_steps:
-		if not _can_enter(dir, smashes, unstoppable):
+		if not _can_enter(dir, smashes, unstoppable, dmg):
+			_hit_enemy(dir, dmg)
 			if ricochets and bounces < MAX_BOUNCES:
-				var new_dir = _bounce_dir(dir, smashes, unstoppable)
+				var new_dir = _bounce_dir(dir, smashes, unstoppable, dmg)
 				if new_dir != Vector2.ZERO:
 					dir = new_dir
 					bounces += 1
 					continue
 			break
-		_apply_entry(dir, smashes, unstoppable)
+		_apply_entry(dir, smashes, unstoppable, dmg)
+		var from_tile := GameState.tile_of(global_position)
+		GameState.claim_tile(from_tile + Vector2i(dir), self)
 		var tw := create_tween()
-		var t := SLIDE_TIME if slides else STEP_TIME
+		var t := SLIDE_TIME if fast else _step_t()
 		tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, t)
 		await tw.finished
+		GameState.release_tile(from_tile, self)
 		steps += 1
 
 	global_position = GameState.snap(global_position)
@@ -102,10 +170,13 @@ func _slide(dir: Vector2) -> void:
 		_shockwave()
 
 
-func _can_enter(dir: Vector2, smashes: bool, unstoppable: bool) -> bool:
+func _can_enter(dir: Vector2, smashes: bool, unstoppable: bool, dmg: int) -> bool:
 	var target := global_position + dir * GameState.TILE
 	if GameState.node_at("player", target) != null:
 		return false
+	var e = _enemy_in(dir)
+	if e != null and not e.would_die(dmg):
+		return false                   # tough enemy: blocks the boulder (and gets hit)
 	if smashes and GameState.node_at("breakable", target) != null:
 		return true
 	if unstoppable and GameState.node_at("door", target) != null:
@@ -113,11 +184,20 @@ func _can_enter(dir: Vector2, smashes: bool, unstoppable: bool) -> bool:
 	return not test_move(global_transform, dir * GameState.TILE)
 
 
-func _apply_entry(dir: Vector2, smashes: bool, unstoppable: bool) -> void:
-	var target := global_position + dir * GameState.TILE
-	var e = GameState.node_at("enemy", target)
+func _hit_enemy(dir: Vector2, dmg: int) -> bool:
+	var e = _enemy_in(dir)
 	if e != null:
-		e.die()                       # crush at ANY dial
+		e.take_damage(dmg)
+		GameState.shake.emit(1.5)
+		return true
+	return false
+
+
+func _apply_entry(dir: Vector2, smashes: bool, unstoppable: bool, dmg: int) -> void:
+	var target := global_position + dir * GameState.TILE
+	var e = _enemy_in(dir)
+	if e != null:
+		e.take_damage(dmg)             # _can_enter already checked this kills it
 	if smashes:
 		var b = GameState.node_at("breakable", target)
 		if b != null:
@@ -129,11 +209,11 @@ func _apply_entry(dir: Vector2, smashes: bool, unstoppable: bool) -> void:
 				n.queue_free()
 
 
-func _bounce_dir(dir: Vector2, smashes: bool, unstoppable: bool) -> Vector2:
+func _bounce_dir(dir: Vector2, smashes: bool, unstoppable: bool, dmg: int) -> Vector2:
 	# try turning right, then left, then straight back
 	var options := [dir.rotated(PI / 2).round(), dir.rotated(-PI / 2).round(), -dir]
 	for o in options:
-		if _can_enter(o, smashes, unstoppable):
+		if _can_enter(o, smashes, unstoppable, dmg):
 			return o
 	return Vector2.ZERO
 
@@ -142,7 +222,7 @@ func _shockwave() -> void:
 	var r := GameState.TILE * SHOCK_RADIUS
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if e.global_position.distance_to(global_position) <= r:
-			e.die()
+			e.take_damage(3)
 	for l in get_tree().get_nodes_in_group("lever"):
 		if l.global_position.distance_to(global_position) <= r:
 			l.trigger()

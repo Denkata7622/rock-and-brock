@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/hidden_door.gd" id="1_door"]
+[ext_resource type="Texture2D" path="res://scenes/levels/icon.svg" id="2_icon"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hidden"]
+size = Vector2(32, 32)
+
+[node name="HiddenDoor" type="StaticBody2D"]
+script = ExtResource("1_door")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture = ExtResource("2_icon")
+region_enabled = true
+region_rect = Rect2(96, 32, 32, 32)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_hidden")

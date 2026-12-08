@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/key_pickup.gd" id="1_key"]
+
+[node name="KeyPickup" type="Area2D"]
+script = ExtResource("1_key")
+key_id = "gold"

@@ -1,19 +1,42 @@
 extends CharacterBody2D
 # Scene: Player (CharacterBody2D) > Sprite2D, CollisionShape2D (28x28)
 #
-# Hold Q next to the boulder (any side) to GRAB it:
+# MOVEMENT
+#   TAP a key   -> moves exactly one tile, immediately (TAP_TIME), on the key press itself.
+#   HOLD a key  -> after HOLD_DELAY it switches to running: tile after tile with no gaps (RUN_TIME).
+#   Tap while mid-step -> remembered (buffered) and played the instant the step ends.
+# Tune the feel with the three constants below.
+#
+# Hold Q next to the boulder (any side or corner) to GRAB it at ANY dial:
 #   move away from it  -> it follows you (pull)
 #   move sideways      -> it moves with you, same direction
-#   move into it       -> normal push
-# Only works at dial 1-2 (too hot to hold above that). Change GRAB_MAX_DIAL to adjust.
+#   move into it       -> normal push (so it slides/smashes per the dial)
+# Shift kicks the boulder (touching one whole side). Walk into chests / gold doors.
 
-const MOVE_TIME := 0.12
-const GRAB_MAX_DIAL := 2
+const TAP_TIME := 0.06     # seconds per tile for a single tap
+const RUN_TIME := 0.09     # seconds per tile while a key is held
+const HOLD_DELAY := 0.16   # how long a key must be held before running starts
+const INVULN_TIME := 1.0
+const SPAWN_PROTECTION := 0.8
+const KICK_COOLDOWN := 0.6
+const KICK_BUFFER := 0.18   # pressing Shift slightly early still counts
+const MOVES := {
+	"move_right": Vector2.RIGHT,
+	"move_left": Vector2.LEFT,
+	"move_down": Vector2.DOWN,
+	"move_up": Vector2.UP,
+}
 
 var moving := false
 var dead := false
-var buffered := Vector2.ZERO   # last direction tapped while moving
 var last_dir := Vector2.DOWN   # last direction we moved (turrets and ambushers read this)
+var invuln := 0.0
+var kick_cd := 0.0
+var kick_wait := 0.0           # time left on a buffered Shift press
+var step_target := Vector2.ZERO  # tile we are walking into (valid while moving)
+var held: Array[Vector2] = []  # directions currently held, newest last
+var hold_time := 0.0
+var buffered := Vector2.ZERO   # direction tapped while mid-step
 
 
 func _ready() -> void:
@@ -21,54 +44,121 @@ func _ready() -> void:
 	collision_layer = 1 << 1   # layer 2
 	collision_mask = 1         # collides with walls only (layer 1)
 	global_position = GameState.snap(global_position)
+	invuln = SPAWN_PROTECTION * Settings.invuln_mult()  # no cheap hits right after a room starts
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if dead:
 		return
+	if _remote_aiming():
+		for a in MOVES:
+			if event.is_action_pressed(a):
+				GameState.use_remote(MOVES[a])
+				return
+	for a in MOVES:
+		if event.is_action_pressed(a):
+			_press(MOVES[a])
+			return
+		if event.is_action_released(a):
+			_release(MOVES[a])
+			return
 	if event.is_action_pressed("crank_up"):
 		GameState.crank_up()
 	elif event.is_action_pressed("crank_down"):
 		GameState.crank_down()
 	elif event.is_action_pressed("restart"):
 		GameState.restart_room()
-	elif event.is_action_pressed("move_right"):
-		buffered = Vector2.RIGHT
-	elif event.is_action_pressed("move_left"):
-		buffered = Vector2.LEFT
-	elif event.is_action_pressed("move_down"):
-		buffered = Vector2.DOWN
-	elif event.is_action_pressed("move_up"):
-		buffered = Vector2.UP
+	elif event.is_action_pressed("kick"):
+		kick_wait = KICK_BUFFER
+		_try_kick()
 
 
-func _physics_process(_delta: float) -> void:
+# ---------- input -> movement ----------
+
+func _press(d: Vector2) -> void:
+	held.erase(d)
+	held.append(d)
+	hold_time = 0.0
+	if moving:
+		buffered = d                    # plays the moment the current step ends
+	else:
+		try_move(d, TAP_TIME)           # instant: right on the key press
+
+
+func _release(d: Vector2) -> void:
+	held.erase(d)
+	if not held.is_empty():
+		hold_time = HOLD_DELAY          # another key is still down: keep running
+
+
+func _on_step_done() -> void:
+	moving = false
+	_continue()
+
+
+# Called whenever we are free to move: plays a buffered tap, or keeps running.
+func _continue() -> void:
+	if dead or moving or _remote_aiming():
+		return
+	if buffered != Vector2.ZERO:
+		var d := buffered
+		buffered = Vector2.ZERO
+		if try_move(d, TAP_TIME):
+			return
+	if not held.is_empty() and hold_time >= HOLD_DELAY:
+		try_move(held.back(), RUN_TIME)
+
+
+func _physics_process(delta: float) -> void:
 	if dead:
 		return
-	# yellow tint while holding the boulder
-	modulate = Color(1.0, 0.9, 0.5) if _grabbed_boulder() != null else Color(1, 1, 1)
-	if moving:
+	invuln = maxf(invuln - delta, 0.0)
+	kick_cd = maxf(kick_cd - delta, 0.0)
+	if kick_wait > 0.0:
+		kick_wait -= delta
+		if _try_kick():
+			kick_wait = 0.0
+
+	# yellow tint while holding the boulder, blink while invulnerable
+	var tint := Color(1.0, 0.9, 0.5) if _grabbed_boulder() != null else Color(1, 1, 1)
+	if invuln > 0.0 and int(invuln * 12.0) % 2 == 0:
+		tint.a = 0.35
+	modulate = tint
+
+	if _remote_aiming():
+		# while aiming the remote, direction keys move the boulder instead of the player
+		held.clear()
+		buffered = Vector2.ZERO
+		hold_time = 0.0
 		return
-	var dir := Vector2.ZERO
-	if Input.is_action_pressed("move_right"):
-		dir = Vector2.RIGHT
-	elif Input.is_action_pressed("move_left"):
-		dir = Vector2.LEFT
-	elif Input.is_action_pressed("move_down"):
-		dir = Vector2.DOWN
-	elif Input.is_action_pressed("move_up"):
-		dir = Vector2.UP
-	if buffered != Vector2.ZERO:
-		dir = buffered
-	buffered = Vector2.ZERO
-	if dir != Vector2.ZERO:
-		try_move(dir)
+
+	# keep `held` honest (window focus changes, keys pressed during menus...)
+	for a in MOVES:
+		var d: Vector2 = MOVES[a]
+		if Input.is_action_pressed(a):
+			if not held.has(d):
+				held.append(d)
+		else:
+			held.erase(d)
+	if held.is_empty():
+		hold_time = 0.0
+	else:
+		hold_time += delta
+
+	if not moving:
+		_continue()                     # also retries if a step was blocked a frame ago
+
+
+# ---------- boulder helpers ----------
+
+func _remote_aiming() -> bool:
+	return GameState.has_remote and Input.is_action_pressed("remote_aim")
 
 
 func _grabbed_boulder():
-	if not Input.is_action_pressed("grab") or GameState.dial > GRAB_MAX_DIAL:
+	if not Input.is_action_pressed("grab"):
 		return null
-	# sides first, then corners (so touching with just a corner of the sprite works)
+	# sides first, then corners
 	var around := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP,
 		Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]
 	for d in around:
@@ -78,48 +168,105 @@ func _grabbed_boulder():
 	return null
 
 
-func try_move(dir: Vector2) -> void:
+# Returns true if we actually moved.
+func try_move(dir: Vector2, step_time: float) -> bool:
 	var tile := GameState.TILE
 	var target := global_position + dir * tile
 
-	# walking into an enemy = death
-	if GameState.node_at("enemy", target) != null:
-		die()
-		return
+	# who is in (or moving into) the target tile?
+	var occ = GameState.occupant_at(GameState.tile_of(target), null)
 
-	var held = _grabbed_boulder()
+	# bumping an enemy hurts
+	if occ != null and occ.is_in_group("enemy"):
+		hurt(1)
+		return false
+
+	# chests open when bumped
+	var chest = GameState.node_at("chest", target)
+	if chest != null and not chest.opened:
+		chest.open()
+		return false
+
+	# locked doors need the matching key
+	var door = GameState.node_at("door", target)
+	if door != null and door.needs_key and not door.opened:
+		if not door.try_open():
+			GameState.popup("Need a %s key" % door.key_id, door.global_position + Vector2(0, -18))
+		return false
+
+	GameState.step_time = step_time     # the boulder moves in sync with us
+
+	var grabbed = _grabbed_boulder()
 	var rel := Vector2.ZERO
-	if held != null:
-		rel = ((held.global_position - global_position) / tile).round()
+	if grabbed != null:
+		rel = ((grabbed.global_position - global_position) / tile).round()
 
-	if held != null and dir != rel:
+	if grabbed != null and dir != rel:
 		# GRAB: boulder moves together with us
 		if test_move(global_transform, dir * tile):
-			return                           # wall in front of us
+			return false                     # wall in front of us
 		if dir == -rel:
-			if not held.pull_to(global_position):
-				return
+			if not grabbed.pull_to(global_position):
+				return false
 		else:
-			if not held.can_drag(dir):
-				return                       # wall in front of the boulder
-			held.drag(dir)
+			if not grabbed.can_drag(dir):
+				return false                 # wall or tough enemy in front of the boulder
+			grabbed.drag(dir)
 	else:
-		var boulder = GameState.node_at("boulder", target)
+		var boulder = occ if (occ != null and occ.is_in_group("boulder")) else null
 		if boulder != null:
 			if not boulder.push(dir):
-				return                       # boulder can't move, so neither can we
+				return false                 # boulder can't move, so neither can we
 		elif test_move(global_transform, dir * tile):
-			return                           # wall
+			return false                     # wall
 
 	var sprite := get_node_or_null("Sprite2D") as Sprite2D
 	if sprite and dir.x != 0.0:
 		sprite.flip_h = dir.x < 0.0
 
 	last_dir = dir
+	step_target = target
 	moving = true
 	var tw := create_tween()
-	tw.tween_property(self, "global_position", target, MOVE_TIME)
-	tw.finished.connect(func(): moving = false)
+	tw.tween_property(self, "global_position", target, step_time)
+	tw.finished.connect(_on_step_done)
+	return true
+
+
+# SHIFT: kick the boulder away from you. Works while holding Q and while moving.
+# Needs a boulder touching one WHOLE side (up/down/left/right, not a corner) of the tile
+# you are on, or the tile you are walking into. +2 damage, flies 2 tiles at dial 1-2.
+func _try_kick() -> bool:
+	if dead or kick_cd > 0.0:
+		return false
+	var from_pos := step_target if moving else global_position
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		var b = GameState.node_at("boulder", from_pos + d * GameState.TILE)
+		if b != null and b.kick(d):
+			kick_cd = KICK_COOLDOWN
+			GameState.shake.emit(2.0)
+			_kick_pose(d)
+			return true
+	return false
+
+
+func _kick_pose(d: Vector2) -> void:
+	var sprite := get_node_or_null("Sprite2D") as Sprite2D
+	if sprite == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(sprite, "position", d * 8.0, 0.05)
+	tw.tween_property(sprite, "position", Vector2.ZERO, 0.10)
+
+
+func hurt(n: int = 1) -> void:
+	if dead or invuln > 0.0:
+		return
+	invuln = INVULN_TIME * Settings.invuln_mult()
+	GameState.damage_player(n)
+	GameState.shake.emit(3.0)
+	if GameState.hp <= 0:
+		die()
 
 
 func die() -> void:
@@ -127,5 +274,7 @@ func die() -> void:
 		return
 	dead = true
 	modulate = Color(1, 0.3, 0.3)
-	await get_tree().create_timer(0.15).timeout
+	GameState.shake.emit(5.0)
+	GameState.spawn_blood(global_position, 26, 120.0, Color(0.9, 0.1, 0.12))
+	await get_tree().create_timer(0.5).timeout
 	GameState.restart_room()

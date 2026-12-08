@@ -1,50 +1,378 @@
 extends CanvasLayer
 # Built entirely in code, created by level.gd. No scene needed.
 
+const DialView := preload("res://scripts/dial_view.gd")
+const PauseMenu := preload("res://scripts/pause_menu.gd")
+const InventoryUI := preload("res://scripts/inventory_ui.gd")
+const HotbarUI := preload("res://scripts/hotbar_ui.gd")
+const JournalUI := preload("res://scripts/journal_ui.gd")
+const SettingsMenu := preload("res://scripts/settings_menu.gd")
+
 var room_title := ""
+var hp_label: Label
 var dial_label: Label
 var charges_label: Label
-var bar: ProgressBar
+var time_label: Label
+var dial_view
+var hotbar
+var room_time := 0.0
+var boss_box: VBoxContainer
+var boss_label: Label
+var boss_bar: ProgressBar
+
+var pause_menu
+var inventory
+var journal
+var settings_menu
+var journal_from_pause := false
+var note_toast: PanelContainer
+var note_label: Label
+var note_tween: Tween
+var remote_hint: Label
+var _ui_paused := false
 
 
 func _ready() -> void:
-	var box := VBoxContainer.new()
-	box.position = Vector2(8, 4)
-	add_child(box)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+	# compact top strip: status only, so the play area stays clear
+	var top_bar := PanelContainer.new()
+	top_bar.position = Vector2.ZERO
+	top_bar.size = Vector2(640, 22)
+	top_bar.custom_minimum_size = Vector2(640, 22)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top_style := StyleBoxFlat.new()
+	top_style.bg_color = Color(0.03, 0.03, 0.05, 0.55)
+	top_bar.add_theme_stylebox_override("panel", top_style)
+	add_child(top_bar)
+
+	var top_margin := MarginContainer.new()
+	top_margin.add_theme_constant_override("margin_left", 6)
+	top_margin.add_theme_constant_override("margin_right", 6)
+	top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(top_margin)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_margin.add_child(row)
 
 	var title := Label.new()
 	title.text = room_title
-	box.add_child(title)
+	title.add_theme_font_size_override("font_size", 10)
+	row.add_child(title)
+
+	hp_label = Label.new()
+	hp_label.add_theme_font_size_override("font_size", 10)
+	row.add_child(hp_label)
 
 	dial_label = Label.new()
-	box.add_child(dial_label)
-
-	bar = ProgressBar.new()
-	bar.min_value = 1
-	bar.max_value = 11
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(120, 10)
-	box.add_child(bar)
+	dial_label.add_theme_font_size_override("font_size", 10)
+	row.add_child(dial_label)
 
 	charges_label = Label.new()
-	box.add_child(charges_label)
+	charges_label.add_theme_font_size_override("font_size", 10)
+	row.add_child(charges_label)
 
-	var hint := Label.new()
-	hint.text = "WASD move | E/F crank | hold Q grab | R restart"
-	hint.position = Vector2(8, 340)
-	hint.modulate = Color(1, 1, 1, 0.6)
-	add_child(hint)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+
+	time_label = Label.new()
+	time_label.add_theme_font_size_override("font_size", 10)
+	row.add_child(time_label)
+
+	# rotary dial, bottom-right margin, outside the room
+	dial_view = DialView.new()
+	dial_view.position = Vector2(560, 268)
+	dial_view.size = Vector2(80, 80)
+	add_child(dial_view)
+
+	# hotbar, bottom-center
+	hotbar = HotbarUI.new()
+	hotbar.position = Vector2(252, 312)
+	add_child(hotbar)
+
+	remote_hint = Label.new()
+	remote_hint.position = Vector2(198, 290)
+	remote_hint.size = Vector2(244, 16)
+	remote_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	remote_hint.add_theme_font_size_override("font_size", 10)
+	remote_hint.modulate = Color(1.0, 0.85, 0.4)
+	remote_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	remote_hint.visible = false
+	add_child(remote_hint)
+
+	# boss bar, under the top strip
+	boss_box = VBoxContainer.new()
+	boss_box.position = Vector2(200, 22)
+	boss_box.visible = false
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(boss_box)
+	boss_label = Label.new()
+	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_label.add_theme_font_size_override("font_size", 10)
+	boss_box.add_child(boss_label)
+	boss_bar = ProgressBar.new()
+	boss_bar.show_percentage = false
+	boss_bar.custom_minimum_size = Vector2(240, 8)
+	boss_bar.modulate = Color(1.0, 0.4, 0.4)
+	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_box.add_child(boss_bar)
+
+	note_toast = PanelContainer.new()
+	note_toast.position = Vector2(120, 26)
+	note_toast.size = Vector2(400, 46)
+	note_toast.custom_minimum_size = Vector2(400, 46)
+	note_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nstyle := StyleBoxFlat.new()
+	nstyle.bg_color = Color(0.08, 0.08, 0.1, 0.92)
+	nstyle.border_color = Color(0.75, 0.68, 0.45)
+	nstyle.set_border_width_all(1)
+	nstyle.set_corner_radius_all(2)
+	note_toast.add_theme_stylebox_override("panel", nstyle)
+	var nmargin := MarginContainer.new()
+	nmargin.add_theme_constant_override("margin_left", 8)
+	nmargin.add_theme_constant_override("margin_top", 4)
+	nmargin.add_theme_constant_override("margin_right", 8)
+	nmargin.add_theme_constant_override("margin_bottom", 4)
+	note_toast.add_child(nmargin)
+	note_label = Label.new()
+	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_label.add_theme_font_size_override("font_size", 10)
+	nmargin.add_child(note_label)
+	note_toast.visible = false
+	add_child(note_toast)
+
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
+	pause_menu.resume_pressed.connect(_close_ui)
+	pause_menu.inventory_pressed.connect(_open_inventory)
+	pause_menu.journal_pressed.connect(func(): _open_journal(true))
+	pause_menu.settings_pressed.connect(_open_settings)
+	pause_menu.menu_pressed.connect(_go_menu)
+	pause_menu.quit_pressed.connect(_quit_game)
+
+	inventory = InventoryUI.new()
+	add_child(inventory)
+	inventory.closed.connect(_close_ui)
+
+	journal = JournalUI.new()
+	add_child(journal)
+	journal.closed.connect(_on_journal_closed)
+
+	settings_menu = SettingsMenu.new()
+	add_child(settings_menu)
+	settings_menu.closed.connect(_on_settings_closed)
 
 	GameState.dial_changed.connect(_on_dial)
 	GameState.charges_changed.connect(_on_charges)
+	GameState.hp_changed.connect(_on_hp)
+	GameState.keys_changed.connect(_on_keys)
+	GameState.boss_changed.connect(_on_boss)
+	GameState.note_collected.connect(_on_note)
 	_on_dial(GameState.dial)
 	_on_charges(GameState.charges)
+	_refresh_hp()
+
+
+func _refresh_hp() -> void:
+	var key_text := "Keys %d" % GameState.keys
+	var bits := ""
+	for k in ["gold", "red", "blue", "green"]:
+		var n := GameState.key_count(k)
+		if n > 0:
+			if bits != "":
+				bits += ", "
+			bits += "%s %d" % [k, n]
+	if bits != "":
+		key_text += " (" + bits + ")"
+	hp_label.text = "HP %d/%d   %s" % [GameState.hp, GameState.hp_max(), key_text]
+
+
+func _on_hp(_hp: int, _max_hp: int) -> void:
+	_refresh_hp()
+
+
+func _on_keys(_n: int) -> void:
+	_refresh_hp()
 
 
 func _on_dial(v: int) -> void:
-	dial_label.text = "DIAL %d  (limit %d)" % [v, GameState.max_dial]
-	bar.value = v
+	dial_label.text = "DIAL %d (limit %d)" % [v, GameState.max_dial]
 
 
 func _on_charges(v: int) -> void:
 	charges_label.text = "Charges: %d" % v
+
+
+func _on_boss(hp: int, max_hp: int, boss_name: String) -> void:
+	boss_box.visible = max_hp > 0
+	boss_label.text = boss_name
+	boss_bar.max_value = maxf(float(max_hp), 1.0)
+	boss_bar.value = hp
+
+
+func _on_note(text: String) -> void:
+	note_label.text = "Lore note: " + text
+	note_toast.visible = true
+	note_toast.modulate.a = 1.0
+	if note_tween:
+		note_tween.kill()
+	note_tween = create_tween()
+	note_tween.tween_interval(4.5)
+	note_tween.tween_property(note_toast, "modulate:a", 0.0, 0.5)
+	note_tween.finished.connect(func(): note_toast.visible = false)
+
+
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		remote_hint.visible = false
+		return
+	room_time += delta
+	GameState.total_time += delta
+	time_label.text = "R %.1f  T %.1f" % [room_time, GameState.total_time]
+
+	var aiming := Input.is_action_pressed("remote_aim") and GameState.has_remote
+	remote_hint.visible = aiming
+	if aiming:
+		if GameState.remote_ready():
+			remote_hint.text = "REMOTE: press a direction"
+		else:
+			remote_hint.text = "REMOTE: %.1fs" % GameState.remote_cd
+
+
+func _input(event: InputEvent) -> void:
+	if settings_menu.visible:
+		if event.is_action_pressed("pause") or event.is_action_pressed("inventory"):
+			settings_menu.close()
+			get_viewport().set_input_as_handled()
+		return
+	if journal.visible:
+		if event.is_action_pressed("pause") or event.is_action_pressed("inventory") \
+				or event.is_action_pressed("journal"):
+			journal.close()
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause"):
+		if inventory.visible or pause_menu.visible:
+			_close_ui()
+		else:
+			_open_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("inventory"):
+		if inventory.visible:
+			_close_ui()
+		elif pause_menu.visible:
+			_open_inventory()
+		else:
+			_open_inventory()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("journal"):
+		if pause_menu.visible:
+			_open_journal(true)
+		elif not inventory.visible:
+			_open_journal(false)
+		get_viewport().set_input_as_handled()
+		return
+	if pause_menu.visible or inventory.visible:
+		return
+	if event.is_action_pressed("hotbar_1"):
+		hotbar.select(0)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("hotbar_2"):
+		hotbar.select(1)
+		GameState.throw_rock(Vector2.ZERO)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("hotbar_3"):
+		hotbar.select(2)
+		GameState.use_bandage()
+		get_viewport().set_input_as_handled()
+
+
+func _can_open_ui() -> bool:
+	if _ui_paused:
+		return true
+	var cam = get_viewport().get_camera_2d()
+	if cam != null and cam.has_method("add_shake") and cam.transitioning:
+		return false
+	return true
+
+
+func _open_pause() -> void:
+	if not _can_open_ui():
+		return
+	_ui_paused = true
+	get_tree().paused = true
+	settings_menu.close(true)
+	journal.close(true)
+	inventory.close(true)
+	pause_menu.open()
+
+
+func _open_inventory() -> void:
+	if not _can_open_ui():
+		return
+	_ui_paused = true
+	get_tree().paused = true
+	settings_menu.close(true)
+	journal.close(true)
+	pause_menu.close()
+	inventory.open()
+
+
+func _open_journal(from_pause: bool) -> void:
+	if not _can_open_ui():
+		return
+	_ui_paused = true
+	journal_from_pause = from_pause
+	get_tree().paused = true
+	settings_menu.close(true)
+	pause_menu.close()
+	inventory.close(true)
+	journal.open()
+
+
+func _on_journal_closed() -> void:
+	if journal_from_pause:
+		pause_menu.open()
+	else:
+		_close_ui()
+
+
+func _open_settings() -> void:
+	if not _can_open_ui():
+		return
+	_ui_paused = true
+	get_tree().paused = true
+	pause_menu.close()
+	inventory.close(true)
+	journal.close(true)
+	settings_menu.open()
+
+
+func _on_settings_closed() -> void:
+	if _ui_paused:
+		pause_menu.open()
+
+
+func _close_ui() -> void:
+	settings_menu.close(true)
+	pause_menu.close()
+	inventory.close(true)
+	journal.close(true)
+	if _ui_paused:
+		_ui_paused = false
+		get_tree().paused = false
+
+
+func _go_menu() -> void:
+	_close_ui()
+	GameState.go_menu()
+
+
+func _quit_game() -> void:
+	get_tree().quit()

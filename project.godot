@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Rock&Brock"
-run/main_scene="uid://b34qp0uaa5rg4"
+config/name="Rock & Brock"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -19,11 +19,14 @@ config/icon="res://icon.svg"
 
 GameState="*uid://cb3tcmvm4si1c"
 Music="*uid://btlnryma0d6sl"
+Settings="*res://scripts/settings.gd"
 
 [display]
 
 window/size/viewport_width=640
 window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 
 [physics]
