@@ -50,7 +50,7 @@ func _draw() -> void:
 		var major := i == 0 or i == 10
 		var col := Color(1, 1, 1).lerp(Color(1.0, 0.2, 0.1), f)
 		if major:
-			col = Color(1.0, 0.85, 0.25) if i == 0 else Color(1.0, 0.2, 0.1)
+			col = Color(1.0, 0.85, 0.25) if i == 0 else Color(1.0, 0.12, 0.06)
 		draw_line(center + dir * (radius - (9.0 if major else 6.0)),
 			center + dir * radius, col, 2.0 if major else 1.0)
 		var pos := center + dir * (radius - 16.0) + Vector2(-4, 4)

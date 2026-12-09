@@ -1,6 +1,6 @@
 extends Control
-# Minecraft-style inventory: 27 storage slots + 9 hotbar slots, no crafting block.
-# Keys and collected lore notes fill the slots; click one to read it.
+# Inventory: 27 storage slots + 9 quick slots. Holds consumables and keys; lore notes
+# and relics live in the Journal (L). Every usable item can be activated from here.
 
 signal closed
 
@@ -12,6 +12,7 @@ var storage_grid: GridContainer
 var hotbar_grid: GridContainer
 var detail_title: Label
 var detail_text: Label
+var stats_label: Label
 var close_button: Button
 var use_button: Button
 
@@ -33,7 +34,7 @@ func _ready() -> void:
 	add_child(center)
 
 	var panel := Panel.new()
-	panel.custom_minimum_size = Vector2(620, 340)
+	panel.custom_minimum_size = Vector2(640, 390)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.13, 0.13, 0.16, 0.98)
 	style.border_color = Color(0.45, 0.45, 0.52)
@@ -96,7 +97,7 @@ func _ready() -> void:
 	left.add_child(spacer2)
 
 	var hotbar_label := Label.new()
-	hotbar_label.text = "Hotbar"
+	hotbar_label.text = "Quick slots"
 	hotbar_label.modulate = Color(1, 1, 1, 0.7)
 	left.add_child(hotbar_label)
 
@@ -109,7 +110,7 @@ func _ready() -> void:
 		_add_slot(hotbar_grid)
 
 	var right := VBoxContainer.new()
-	right.custom_minimum_size = Vector2(172, 0)
+	right.custom_minimum_size = Vector2(190, 0)
 	right.add_theme_constant_override("separation", 6)
 	content.add_child(right)
 
@@ -127,9 +128,16 @@ func _ready() -> void:
 	detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	detail_text.add_theme_font_size_override("font_size", 12)
-	detail_text.custom_minimum_size = Vector2(172, 170)
+	detail_text.custom_minimum_size = Vector2(190, 128)
 	detail_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(detail_text)
+
+	stats_label = Label.new()
+	stats_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats_label.add_theme_font_size_override("font_size", 10)
+	stats_label.custom_minimum_size = Vector2(190, 78)
+	stats_label.modulate = Color(0.82, 0.88, 0.95, 0.9)
+	right.add_child(stats_label)
 
 	use_button = Button.new()
 	use_button.text = "Use"
@@ -139,9 +147,10 @@ func _ready() -> void:
 	right.add_child(use_button)
 
 	var footer := Label.new()
-	footer.text = "Esc / Tab / I to close  |  click an item to inspect"
+	footer.text = ("Esc / Tab / I to close  |  select an item, then Use  |  "
+		+ "Lore notes and relics live in the Journal (L)")
 	footer.modulate = Color(1, 1, 1, 0.55)
-	footer.add_theme_font_size_override("font_size", 11)
+	footer.add_theme_font_size_override("font_size", 10)
 	root.add_child(footer)
 
 
@@ -174,21 +183,31 @@ func _refresh() -> void:
 	var bandages := GameState.item_count("bandage")
 	if bandages > 0:
 		hotbar_items.append({"kind": "bandage", "id": "bandage", "count": bandages, "text": ""})
+	if GameState.has_torch:
+		hotbar_items.append({"kind": "torch", "id": "torch", "count": 1,
+			"text": "", "lit": GameState.torch_lit})
 
 	var flasks := GameState.item_count("flask")
 	if flasks > 0:
 		storage_items.append({"kind": "flask", "id": "flask", "count": flasks, "text": ""})
+	# Enemy loot: everything in the backpack that is not a consumable/key above.
+	var loot_ids: Array = []
+	for id in GameState.item_counts.keys():
+		var item_id := str(id)
+		if item_id in ["bandage", "flask"]:
+			continue
+		if GameState.item_count(item_id) > 0:
+			loot_ids.append(item_id)
+	loot_ids.sort()
+	for item_id in loot_ids:
+		storage_items.append({"kind": "loot", "id": item_id,
+			"count": GameState.item_count(item_id), "text": ""})
 	for c in ["gold", "red", "blue", "green"]:
 		var n := GameState.key_count(c)
 		if n > 0:
 			storage_items.append({"kind": "key", "id": c, "count": n, "text": ""})
-	for note in GameState.notes:
-		storage_items.append({
-			"kind": "note",
-			"id": str(note.get("id", "")),
-			"count": 1,
-			"text": str(note.get("text", "")),
-		})
+
+	_refresh_stats()
 
 	for i in slots.size():
 		var slot = slots[i]
@@ -202,6 +221,7 @@ func _refresh() -> void:
 				item = hotbar_items[hi]
 		if item != null:
 			slot.set_item(item["kind"], item["id"], item["count"], item["text"])
+			slot.set_lit(bool(item.get("lit", true)))
 			slot.set_selected(false)
 		else:
 			slot.clear_item()
@@ -214,7 +234,32 @@ func _refresh() -> void:
 	else:
 		use_button.visible = false
 		detail_title.text = "Empty"
-		detail_text.text = "Nothing collected yet.\n\nKeys open locked doors. Lore notes are scattered around the prison."
+		detail_text.text = ("Nothing collected yet.\n\nFlasks and keys appear here. "
+			+ "Lore notes, relics and secrets are in the Journal (L).")
+
+
+func _refresh_stats() -> void:
+	var relics := GameState.collectibles.size()
+	var bonus := GameState.relic_hp_bonus()
+	var until := GameState.relics_until_blessing()
+	var next_text := "MAX" if until == 0 else "%d more relic%s" % [
+		until, "" if until == 1 else "s"]
+	var key_total := 0
+	for c in ["gold", "red", "blue", "green"]:
+		key_total += GameState.key_count(c)
+	var remote_text := "READY"
+	if not GameState.has_remote:
+		remote_text = "none"
+	elif GameState.remote_cd > 0.0:
+		remote_text = "%.0fs" % ceili(GameState.remote_cd)
+	stats_label.text = ("HP %d/%d    STA %d/%d\n" % [
+		GameState.hp, GameState.hp_max(), int(GameState.stamina), int(GameState.max_stamina())]
+		+ "LV %d    XP %d/%d\n" % [GameState.xp_level, GameState.xp, GameState.xp_next()]
+		+ "Relics %d    +%d max HP\n" % [relics, bonus]
+		+ "Next blessing: %s\n" % next_text
+		+ "Secrets %d    Keys %d\n" % [GameState.secrets.size(), key_total]
+		+ "Coins %d\n" % GameState.coins
+		+ "Remote: %s" % remote_text)
 
 
 func _on_slot_pressed(slot) -> void:
@@ -228,44 +273,104 @@ func _select_slot(slot) -> void:
 		s.set_selected(s == slot)
 	selected_slot = slot
 	use_button.visible = false
-	if slot.kind == "key":
-		detail_title.text = "%s Key" % slot.item_id.capitalize()
-		detail_text.text = "Opens doors marked %s.\n\nCarrying: %d" % [slot.item_id, slot.count]
-	elif slot.kind == "note":
-		detail_title.text = "Lore Note"
-		detail_text.text = slot.note_text
-	elif slot.kind == "remote":
-		detail_title.text = "Remote"
-		detail_text.text = "Moves the boulder one tile.\n\nHold right-click, then a direction.\n\nRecharges in 10s."
-	elif slot.kind == "rock_jr":
-		detail_title.text = "Rock Jr."
-		detail_text.text = ("Throw with 2. Deals 1 damage.\n\n"
-			+ "Blocks one projectile while held, then drops.\n\nWalk over it to pick it up.")
-		if not GameState.rock_jr_ready:
-			detail_text.text = "Currently on the ground.\n\nWalk over it to pick it up."
-	elif slot.kind == "bandage":
-		detail_title.text = "Bandage"
-		detail_text.text = "Heals 1 HP.\n\nPress 3 or Use."
-		use_button.visible = true
-	elif slot.kind == "flask":
-		detail_title.text = "Stamina Flask"
-		detail_text.text = "Restores 50 stamina.\n\nUse this button."
-		use_button.visible = true
-	else:
-		detail_title.text = "Empty"
-		detail_text.text = ""
+	use_button.disabled = false
+	use_button.text = "Use"
+	match slot.kind:
+		"key":
+			detail_title.text = "%s Key" % slot.item_id.capitalize()
+			detail_text.text = "Opens doors marked %s.\n\nCarrying: %d" % [
+				slot.item_id, slot.count]
+		"remote":
+			detail_title.text = "Remote"
+			detail_text.text = ("Moves the boulder with your current dial.\n\n"
+				+ "Press T, then a direction. Use this button to arm it and close "
+				+ "the inventory.\n\nRecharges in 10s.")
+			use_button.visible = true
+			use_button.text = "Aim remote"
+			if GameState.remote_cd > 0.0:
+				use_button.text = "Cooling %.0fs" % ceili(GameState.remote_cd)
+				use_button.disabled = true
+				detail_text.text = "Recharging: %.1fs." % GameState.remote_cd
+		"rock_jr":
+			detail_title.text = "Rock Jr."
+			detail_text.text = ("Throw with 2. Deals 1 damage.\n\n"
+				+ "Blocks one projectile while held, then drops.\n\n"
+				+ "Use throws it in the direction you last moved.")
+			if not GameState.rock_jr_ready:
+				detail_text.text = "Currently on the ground.\n\nWalk over it to pick it up."
+			else:
+				use_button.visible = true
+				use_button.text = "Throw"
+		"bandage":
+			detail_title.text = "Bandage"
+			detail_text.text = "Heals 1 HP.\n\nPress 3 or use this button."
+			use_button.visible = true
+			use_button.text = "Heal"
+		"flask":
+			detail_title.text = "Stamina Flask"
+			detail_text.text = "Restores 50 stamina.\n\nUse this button."
+			use_button.visible = true
+			use_button.text = "Drink"
+		"torch":
+			detail_title.text = "Carried Torch"
+			detail_text.text = ("Lights a wide area around you in the dark.\n\n"
+				+ "A lit torch lets enemies and tracking turrets see you from "
+				+ "much farther.\n\nPress 4 or click its hotbar slot to toggle.")
+			use_button.visible = true
+			use_button.text = "Light" if not GameState.torch_lit else "Extinguish"
+		"loot":
+			detail_title.text = GameState.loot_item_name(slot.item_id)
+			detail_text.text = ("%s\n\nCarrying: %d\n\nSell value: %d coins each.\n"
+				% [GameState.loot_item_description(slot.item_id), slot.count,
+					GameState.loot_item_value(slot.item_id)])
+			if GameState.smuggler_known:
+				use_button.visible = true
+				use_button.text = "Sell 1 (%dc)" % GameState.loot_item_value(slot.item_id)
+				detail_text.text += ("The smuggler's ledger lets you sell loot from the "
+					+ "backpack anywhere.")
+			else:
+				detail_text.text += ("Take it to the smuggler in the Cellar's secret room "
+					+ "(level 8) to sell it.")
+		_:
+			detail_title.text = "Empty"
+			detail_text.text = ""
 
 
 func _use_selected() -> void:
 	if selected_slot == null:
 		return
-	if selected_slot.kind == "bandage":
-		if not GameState.use_bandage():
-			detail_text.text = "Heals 1 HP.\n\nHP is already full."
-			return
-	elif selected_slot.kind == "flask":
-		if not GameState.use_flask():
-			return
-	else:
-		return
-	_refresh()
+	match selected_slot.kind:
+		"bandage":
+			if not GameState.use_bandage():
+				detail_text.text = "Heals 1 HP.\n\nHP is already full."
+				return
+			_refresh()
+		"flask":
+			if not GameState.use_flask():
+				return
+			_refresh()
+		"torch":
+			GameState.set_torch_lit(not GameState.torch_lit)
+			selected_slot.set_lit(GameState.torch_lit)
+			_select_slot(selected_slot)
+			_refresh_stats()
+		"rock_jr":
+			if GameState.throw_rock(Vector2.ZERO):
+				close()
+			else:
+				detail_text.text = "Currently on the ground.\n\nWalk over it to pick it up."
+		"remote":
+			if GameState.remote_cd > 0.0:
+				detail_text.text = "Recharging: %.1fs." % GameState.remote_cd
+				return
+			GameState.remote_aim_active = true
+			close()
+		"loot":
+			if not GameState.smuggler_known:
+				detail_text.text = ("Sell this to the smuggler in the Cellar's secret "
+					+ "room (level 8).")
+				return
+			if not GameState.sell_item(selected_slot.item_id, 1):
+				detail_text.text = "Nothing left to sell."
+				return
+			_refresh()

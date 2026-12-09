@@ -24,6 +24,15 @@ func _ready() -> void:
     title.add_theme_font_size_override("font_size", 32)
     box.add_child(title)
 
+    var hardcore_label := Label.new()
+    hardcore_label.name = "HardcoreLabel"
+    hardcore_label.text = "HARDCORE - death restarts the run"
+    hardcore_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hardcore_label.add_theme_font_size_override("font_size", 11)
+    hardcore_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.28))
+    hardcore_label.visible = Settings.hardcore
+    box.add_child(hardcore_label)
+
     var continue_button: Button = null
     if GameState.has_save():
         var room := GameState.saved_room_index() + 1
@@ -50,7 +59,14 @@ func _ready() -> void:
 
     settings_menu = SettingsMenu.new()
     add_child(settings_menu)
-    settings_menu.closed.connect(_focus_first)
+    settings_menu.closed.connect(_on_settings_closed)
+    _focus_first()
+
+
+func _on_settings_closed() -> void:
+    var label := find_child("HardcoreLabel", true, false) as Label
+    if label != null:
+        label.visible = Settings.hardcore
     _focus_first()
 
 

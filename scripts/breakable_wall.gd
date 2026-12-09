@@ -1,6 +1,6 @@
 extends StaticBody2D
 # Scene: BreakableWall (StaticBody2D) > Sprite2D, CollisionShape2D (32x32)
-# Boulder at dial 5+ smashes it.
+# Boulder at dial 5+ smashes it (ricochet, impact, bone breaker and forbidden included).
 
 
 func _ready() -> void:

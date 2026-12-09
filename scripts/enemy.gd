@@ -12,20 +12,24 @@ extends CharacterBody2D
 #   MELEE   short range: red zone appears on the tile next to it, hits after `telegraph` s
 #   CHARGE  short/medium: lines up with you, red line, then dashes up to 8 tiles.
 #           Hitting a wall stuns it; hitting the BOULDER hurts it and stuns it longer
-#   SHOOT   long range: red aim line, then fires a bolt (the boulder blocks bolts)
-#   MORTAR  long range: marks your tile, explodes after ~1s. Nothing blocks it, so MOVE
+# Normal enemies are melee-only: the old SHOOT and MORTAR attacks were removed.
+# Bishops, turrets and the boss keep their special ranged patterns.
 #
 # Boulder damage scales with the dial. Hitting an enemy interrupts its attack.
-# Enemy movement speed is static: the dial never speeds enemies up.
+# The bone-breaker dials apply a 20% movement slow for 3s (a pale fracture mark).
+# Elite enemies use the same script with `elite = true`: bigger sprite, gold aura,
+# always-visible health bar and a much larger HP pool. They are melee-only too.
+# Enemy movement speed is static otherwise: the dial never speeds enemies up.
 
 enum Mode { PATROL, HUNTER, AMBUSH, GUARD }
-enum Attack { NONE, MELEE, CHARGE, SHOOT, MORTAR }
+enum Attack { NONE, MELEE, CHARGE }
 enum State { IDLE, WINDUP, DASH }
 
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const BoltScript := preload("res://scripts/bolt.gd")
 const BlastScript := preload("res://scripts/blast.gd")
 const KeyPickupScript := preload("res://scripts/key_pickup.gd")
+const LootPickupScript := preload("res://scripts/loot_pickup.gd")
 
 @export var mode: Mode = Mode.PATROL
 @export var attack: Attack = Attack.NONE
@@ -43,6 +47,8 @@ const KeyPickupScript := preload("res://scripts/key_pickup.gd")
 @export var attack_damage := 1
 @export var stamina_on_kill := 0.25       # chance to restore some stamina on death
 @export var drops_key := ""              # "", "gold", "red", "blue" or "green"
+@export var xp_reward := 0                # 0 = derive from max HP / elite / attack
+@export var elite := false               # tougher melee brute with a big HP pool
 
 var hp := 1
 var alive := true
@@ -61,6 +67,8 @@ var line_len := 0.0
 var base_color := Color(1, 1, 1)
 var bar_y := -24.0                       # health bar height (boss moves it up)
 var move_tween: Tween
+var slow_time := 0.0                     # bone breaker debuff: 0.8 = 20% slower
+var slow_mult := 1.0
 
 
 func _ready() -> void:
@@ -69,6 +77,9 @@ func _ready() -> void:
 	collision_mask = 1
 	global_position = GameState.snap(global_position)
 	direction = direction.round()
+	if elite:
+		add_to_group("elite")
+		max_hp = maxi(max_hp, 10)
 	max_hp = maxi(1, roundi(float(max_hp) * Settings.enemy_hp_mult()))
 	hp = max_hp
 	GameState.claim_tile(_tile_of(global_position), self)
@@ -79,6 +90,14 @@ func _ready() -> void:
 			base_color = Color(0.8, 0.5, 1.0)
 		Mode.GUARD:
 			base_color = Color(1.0, 0.85, 0.4)
+	if elite:
+		base_color = base_color.lerp(Color(1.0, 0.78, 0.32), 0.65)
+		bar_y = -32.0
+		stamina_on_kill = maxf(stamina_on_kill, 0.45)
+		var sprite := get_node_or_null("Sprite2D") as Sprite2D
+		if sprite != null:
+			sprite.scale *= 1.35
+			sprite.position.y = -3.0
 	modulate = base_color
 
 
@@ -94,9 +113,17 @@ func _physics_process(delta: float) -> void:
 	var ppos: Vector2 = p.step_target if (p != null and p.moving) else (p.global_position if p != null else Vector2.ZERO)
 	if p == null or p.dead or not GameState.same_room(global_position, ppos):
 		return
+	var was_alerted := alert > 0.0
 	alert = maxf(alert - delta, 0.0)
+	if mode == Mode.GUARD and was_alerted != (alert > 0.0):
+		queue_redraw()
 	invuln = maxf(invuln - delta, 0.0)
 	cooldown = maxf(cooldown - delta, 0.0)
+	if slow_time > 0.0:
+		slow_time = maxf(slow_time - delta, 0.0)
+		if slow_time <= 0.0:
+			slow_mult = 1.0
+		queue_redraw()
 	_tick(delta)
 
 	var player_here = GameState.node_at("player", global_position)
@@ -152,6 +179,15 @@ func take_damage(n: int) -> void:
 	queue_redraw()
 
 
+# Bone breaker: 20% slower movement for a few seconds. Bosses can be slowed too.
+func apply_slow(mult: float, duration: float) -> void:
+	if not alive:
+		return
+	slow_mult = minf(slow_mult, clampf(mult, 0.1, 1.0))
+	slow_time = maxf(slow_time, duration)
+	queue_redraw()
+
+
 func die() -> void:
 	if not alive:
 		return
@@ -159,7 +195,10 @@ func die() -> void:
 	remove_from_group("enemy")
 	GameState.release_all(self)
 	GameState.spawn_blood(global_position, 14, 90.0, Color(0.85, 0.08, 0.12))
+	GameState.add_xp(_xp_value())
 	_drop_key()
+	_drop_loot()
+	GameState.notify_enemy_killed()
 	if move_tween:
 		move_tween.kill()
 	if randf() < stamina_on_kill:
@@ -167,6 +206,44 @@ func die() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector2.ZERO, 0.15)
 	tw.finished.connect(queue_free)
+
+
+func _xp_value() -> int:
+	if xp_reward > 0:
+		return xp_reward
+	var value := 5 + max_hp
+	if elite:
+		value += 10
+	if attack == Attack.CHARGE:
+		value += 2
+	return value
+
+
+func _drop_loot() -> void:
+	if get_parent() == null:
+		return
+	var coin_amount := randi_range(1, 3)
+	if elite:
+		coin_amount += randi_range(4, 7)
+	if attack == Attack.CHARGE:
+		coin_amount += 1
+	_spawn_loot("coins", coin_amount)
+	var chance := 0.9 if elite else 0.45
+	if randf() < chance:
+		var pool := ["scrap", "scrap", "bone_charm", "bandage", "flask"]
+		if elite or randf() < 0.18:
+			pool.append("relic_shard")
+		_spawn_loot(pool[randi() % pool.size()], 1)
+	if elite and randf() < 0.35:
+		_spawn_loot("relic_shard", 1)
+
+
+func _spawn_loot(kind: String, amount: int) -> void:
+	var loot := LootPickupScript.new()
+	loot.kind = kind
+	loot.amount = amount
+	get_parent().add_child(loot)
+	loot.global_position = GameState.snap(global_position)
 
 
 func _drop_key() -> void:
@@ -179,11 +256,29 @@ func _drop_key() -> void:
 
 
 func _draw() -> void:
-	if hp < max_hp:
-		var w := 28.0
+	if mode == Mode.GUARD and alert > 0.0:
+		# "!" tell: this guard has spotted you (a lit torch makes that happen much sooner)
+		draw_string(ThemeDB.fallback_font, Vector2(-2, bar_y - 6), "!",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.86, 0.3, 0.95))
+	if elite:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.004)
+		draw_arc(Vector2.ZERO, 22.0, 0.0, TAU, 28,
+			Color(1.0, 0.72, 0.22, 0.28 + pulse * 0.18), 2.0)
+		draw_string(ThemeDB.fallback_font, Vector2(-13, bar_y - 4), "ELITE",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1.0, 0.8, 0.35, 0.95))
+	if hp < max_hp or elite:
+		var w := 32.0 if elite else 28.0
 		draw_rect(Rect2(-w / 2.0, bar_y, w, 4.0), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(-w / 2.0, bar_y, w * float(hp) / float(max_hp), 4.0), Color(1.0, 0.3, 0.3))
-	if state == State.WINDUP and (attack == Attack.CHARGE or attack == Attack.SHOOT):
+		draw_rect(Rect2(-w / 2.0, bar_y, w * float(hp) / float(max_hp), 4.0),
+			Color(1.0, 0.55, 0.15) if elite else Color(1.0, 0.3, 0.3))
+	if slow_time > 0.0:
+		# broken bones: a pale fracture mark that lingers for the debuff
+		var c := Color(0.95, 0.92, 0.78, 0.95)
+		draw_line(Vector2(-5, -18), Vector2(-1, -15), c, 2.0)
+		draw_line(Vector2(-1, -15), Vector2(2, -19), c, 2.0)
+		draw_line(Vector2(2, -19), Vector2(5, -15), c, 2.0)
+		draw_arc(Vector2(0, -16), 8.0, 0.0, TAU, 16, Color(c, 0.5), 1.0)
+	if state == State.WINDUP and attack == Attack.CHARGE:
 		draw_line(Vector2.ZERO, attack_dir * line_len, Color(1.0, 0.3, 0.3, 0.7), 1.5)
 
 
@@ -218,15 +313,8 @@ func _try_start_attack() -> bool:
 				return false
 			attack_dir = _cardinal(diff)
 			line_len = _ray_len(attack_dir, 8.0 * tile)
-		Attack.SHOOT:
-			if dist > attack_range * tile or not _clear_line(p.global_position):
-				return false
-			attack_dir = diff.normalized()
-			line_len = _ray_len(attack_dir, attack_range * tile)
-		Attack.MORTAR:
-			if dist > attack_range * tile:
-				return false
-			_blast(GameState.snap(p.global_position), telegraph + 0.6, 40.0, attack_damage, Color(1.0, 0.6, 0.2))
+		_:
+			return false                  # normal enemies have no ranged attack
 
 	state = State.WINDUP
 	attack_timer = telegraph * Settings.telegraph_mult()
@@ -244,14 +332,12 @@ func _execute_attack() -> void:
 	if p == null or p.dead:
 		return
 	match attack:
-		Attack.SHOOT:
-			_bolt((p.global_position - global_position).normalized(), 150.0)
 		Attack.CHARGE:
 			state = State.DASH
 			dash_left = 8
 			cooldown = 0.0                # real cooldown starts when the dash ends
 		_:
-			pass                          # MELEE / MORTAR: the blast is already placed
+			pass                          # MELEE: the blast is already placed
 
 
 func _dash_step() -> void:
@@ -259,6 +345,16 @@ func _dash_step() -> void:
 	var from_tile := _tile_of(global_position)
 	var to_tile := from_tile + Vector2i(attack_dir)
 	if dash_left <= 0:
+		_end_dash(0.8)
+		return
+	if to_tile == _player_tile():
+		# The charge connects, but stops on the border instead of overlapping.
+		var p = get_tree().get_first_node_in_group("player")
+		if p != null and not p.dead:
+			p.hurt(1)
+		_end_dash(0.8)
+		return
+	if GameState.is_water(to_tile):
 		_end_dash(0.8)
 		return
 	var occ = GameState.occupant_at(to_tile, self)
@@ -273,7 +369,8 @@ func _dash_step() -> void:
 	moving = true
 	GameState.claim_tile(to_tile, self)
 	move_tween = create_tween()
-	move_tween.tween_property(self, "global_position", global_position + attack_dir * tile, 0.05)
+	var dash_time := 0.05 if slow_time <= 0.0 else 0.05 / slow_mult
+	move_tween.tween_property(self, "global_position", global_position + attack_dir * tile, dash_time)
 	move_tween.finished.connect(_finish_step.bind(from_tile))
 
 
@@ -312,12 +409,23 @@ func _choose_dir() -> Vector2:
 			hunting = true
 		Mode.GUARD:
 			if _sees_player():
+				if alert <= 0.0:
+					queue_redraw()
 				alert = alert_time
 			hunting = alert > 0.0
 
 	if hunting:
 		var d := _path_dir(_goal_tile())
-		if d == Vector2.ZERO or not _can_step(d):
+		if d == Vector2.ZERO:
+			wait = 0.15
+			return Vector2.ZERO
+		# Never step into the player's tile. Instead, basic contact enemies bump the
+		# player from the neighbouring tile; this keeps the one-tile grid readable.
+		if _tile_of(global_position) + Vector2i(d) == _player_tile():
+			_bump_player()
+			wait = 0.3
+			return Vector2.ZERO
+		if not _can_step(d):
 			wait = 0.15
 			return Vector2.ZERO
 		return d
@@ -331,10 +439,30 @@ func _choose_dir() -> Vector2:
 
 
 func _can_step(d: Vector2) -> bool:
+	var target := _tile_of(global_position) + Vector2i(d)
+	if target == _player_tile() or GameState.is_water(target):
+		return false
 	if test_move(global_transform, d * GameState.TILE):
 		return false
 	# taken by another enemy or the boulder (standing there OR moving in)?
-	return GameState.occupant_at(_tile_of(global_position) + Vector2i(d), self) == null
+	return GameState.occupant_at(target, self) == null
+
+
+func _player_tile() -> Vector2i:
+	var p = get_tree().get_first_node_in_group("player")
+	if p == null:
+		return Vector2i(-999, -999)
+	return _tile_of(p.step_target if p.moving else p.global_position)
+
+
+func _bump_player() -> void:
+	# Contact-only enemies deal their single point of damage from the adjacent tile
+	# instead of standing inside the player.
+	if attack != Attack.NONE or contact_damage <= 0:
+		return
+	var p = get_tree().get_first_node_in_group("player")
+	if p != null and not p.dead:
+		p.hurt(1)
 
 
 func _step(dir: Vector2) -> void:
@@ -343,6 +471,8 @@ func _step(dir: Vector2) -> void:
 		wait = 0.15                       # someone got there first
 		return
 	var t := step_time * Settings.enemy_step_mult()
+	if slow_time > 0.0:
+		t /= slow_mult
 	moving = true
 	move_tween = create_tween()
 	move_tween.tween_property(self, "global_position", global_position + dir * GameState.TILE, t)
@@ -361,6 +491,8 @@ func _tile_of(pos: Vector2) -> Vector2i:
 
 
 func _solid(tile: Vector2i) -> bool:
+	if GameState.is_water(tile):
+		return true
 	var q := PhysicsPointQueryParameters2D.new()
 	q.position = Vector2(tile) * GameState.TILE + Vector2(GameState.TILE, GameState.TILE) / 2.0
 	q.collision_mask = 1
@@ -438,6 +570,8 @@ func _sees_player() -> bool:
 	var p = get_tree().get_first_node_in_group("player")
 	if p == null or p.dead:
 		return false
-	if global_position.distance_to(p.global_position) > sight_tiles * GameState.TILE:
+	# A lit carried torch is a beacon: guards notice the player from much farther.
+	var sight_px := float(sight_tiles) * GameState.TILE * GameState.torch_sight_mult()
+	if global_position.distance_to(p.global_position) > sight_px:
 		return false
 	return _clear_line(p.global_position)

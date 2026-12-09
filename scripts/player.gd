@@ -7,13 +7,16 @@ extends CharacterBody2D
 #   Tap while mid-step -> remembered (buffered) and played the instant the step ends.
 # Tune the feel with the three constants below.
 #
-# Hold Q next to the boulder (any side or corner) to GRAB it at ANY dial:
+# Hold Q next to the boulder to GRAB it at ANY dial. The grab is refreshed every frame,
+# so the rock snaps into the hold the instant it is in reach - even mid-slide/ricochet.
+# Ctrl toggles whether Q reaches the four corners as well as the four sides, or only the sides:
 #   move away from it  -> it follows you (pull)
 #   move sideways      -> it moves with you, same direction
-#   move into it       -> normal push (so it slides/smashes per the dial)
-# Dragging and pulling are FREE: a grabbed rock moves one tile and costs no stamina,
+#   move into it       -> one free tile, never the dial's slide/shot
+# Dragging, pulling and Q-pushing are FREE: a grabbed rock moves one tile and costs no stamina,
 # regardless of the dial. Only pushing into it spends the dial's stamina.
-# Shift/E power-kicks the boulder (touching one whole side): 2-tile fixed burst, 18 stamina.
+# Shift/E power-kicks the boulder (touching a side or standing on a corner tip): 2-tile
+# fixed burst, 18 stamina. Diagonal kicks launch the boulder diagonally.
 # Walk into chests / gold doors.
 
 const TAP_TIME := 0.06     # seconds per tile for a single tap
@@ -23,6 +26,7 @@ const INVULN_TIME := 1.0
 const SPAWN_PROTECTION := 0.8
 const KICK_COOLDOWN := 0.6
 const KICK_BUFFER := 0.18   # pressing Shift slightly early still counts
+const CarriedTorch := preload("res://scripts/carried_torch.gd")
 const MOVES := {
 	"move_right": Vector2.RIGHT,
 	"move_left": Vector2.LEFT,
@@ -40,6 +44,10 @@ var step_target := Vector2.ZERO  # tile we are walking into (valid while moving)
 var held: Array[Vector2] = []  # directions currently held, newest last
 var hold_time := 0.0
 var buffered := Vector2.ZERO   # direction tapped while mid-step
+var carried_torch: Node2D
+var water_hint_cd := 0.0
+var vendor_grace := 0.0
+var grabbed_boulder = null     # cached Q target; refreshed every frame so grabs snap instantly
 
 
 func _ready() -> void:
@@ -48,15 +56,30 @@ func _ready() -> void:
 	collision_mask = 1         # collides with walls only (layer 1)
 	global_position = GameState.snap(global_position)
 	invuln = SPAWN_PROTECTION * Settings.invuln_mult()  # no cheap hits right after a room starts
+	carried_torch = CarriedTorch.new()
+	carried_torch.position = Vector2(12, -3)
+	add_child(carried_torch)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dead or GameState.power_wheel_open:
+	if dead or GameState.power_wheel_open or GameState.cinematic:
+		return
+	if event.is_action_pressed("toggle_grab"):
+		GameState.toggle_grab_mode()
+		return
+	if event.is_action_pressed("remote_aim_toggle"):
+		if not GameState.has_remote:
+			GameState.popup("No remote", global_position + Vector2(0, -20))
+			return
+		GameState.remote_aim_active = not GameState.remote_aim_active
+		GameState.popup("REMOTE: choose a direction (T cancels)" if GameState.remote_aim_active
+			else "REMOTE OFF", global_position + Vector2(0, -20))
 		return
 	if _remote_aiming():
 		for a in MOVES:
 			if event.is_action_pressed(a):
-				GameState.use_remote(MOVES[a])
+				if GameState.use_remote(MOVES[a]):
+					GameState.remote_aim_active = false
 				return
 	for a in MOVES:
 		if event.is_action_pressed(a):
@@ -109,10 +132,13 @@ func _continue() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if dead:
+	if dead or GameState.cinematic:
 		return
 	invuln = maxf(invuln - delta, 0.0)
 	kick_cd = maxf(kick_cd - delta, 0.0)
+	water_hint_cd = maxf(water_hint_cd - delta, 0.0)
+	vendor_grace = maxf(vendor_grace - delta, 0.0)
+	_refresh_grab()
 	if kick_wait > 0.0:
 		kick_wait -= delta
 		if _try_kick():
@@ -157,29 +183,89 @@ func _physics_process(delta: float) -> void:
 # ---------- boulder helpers ----------
 
 func _remote_aiming() -> bool:
-	return GameState.has_remote and Input.is_action_pressed("remote_aim")
+	return GameState.has_remote and (GameState.remote_aim_active
+		or Input.is_action_pressed("remote_aim"))
 
 
 func _grabbed_boulder():
-	if not Input.is_action_pressed("grab"):
-		return null
-	# sides first, then corners
-	var around := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP,
-		Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]
+	if grabbed_boulder != null and is_instance_valid(grabbed_boulder):
+		return grabbed_boulder
+	return null
+
+
+# Re-evaluated every frame while Q is held. This is what makes a grab "snap" the moment
+# the rock comes into reach - even if it is mid-ricochet, which is stopped and picked up.
+func _refresh_grab() -> void:
+	var wants := Input.is_action_pressed("grab") and not dead \
+		and not GameState.power_wheel_open and not _remote_aiming()
+	if not wants:
+		_release_grab()
+		return
+	var origin := step_target if moving else global_position
+	var found = _find_grab_boulder(origin)
+	if found != null:
+		if found != grabbed_boulder:
+			_release_grab()
+			if found.has_method("grab_attach"):
+				found.grab_attach()
+			grabbed_boulder = found
+	elif grabbed_boulder != null and not moving:
+		_release_grab()
+
+
+func _find_grab_boulder(origin: Vector2):
+	# First look at the exact adjacent tiles (8-way or 4-way, per Ctrl).
+	var around := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]
+	if GameState.grab_corners:
+		around.append_array([Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)])
 	for d in around:
-		var b = GameState.node_at("boulder", global_position + d * GameState.TILE)
+		var b = GameState.node_at("boulder", origin + d * GameState.TILE)
 		if b != null:
 			return b
-	return null
+	# A sliding boulder can be between tiles. If we are holding Q and it passes within
+	# reach, grab it early instead of waiting for the slide to finish.
+	var best = null
+	var best_dist := GameState.TILE * 1.6
+	for b in get_tree().get_nodes_in_group("boulder"):
+		if not is_instance_valid(b) or not b.moving:
+			continue
+		var diff: Vector2 = b.global_position - origin
+		var dist := diff.length()
+		if dist > best_dist:
+			continue
+		var rel := (diff / GameState.TILE).round()
+		if rel == Vector2.ZERO:
+			continue
+		if not GameState.grab_corners and rel.x != 0.0 and rel.y != 0.0:
+			continue
+		best = b
+		best_dist = dist
+	return best
+
+
+func _release_grab() -> void:
+	if grabbed_boulder != null and is_instance_valid(grabbed_boulder) \
+			and grabbed_boulder.has_method("release_grab"):
+		grabbed_boulder.release_grab()
+	grabbed_boulder = null
 
 
 # Returns true if we actually moved.
 func try_move(dir: Vector2, step_time: float) -> bool:
 	var tile := GameState.TILE
 	var target := global_position + dir * tile
+	var target_tile := GameState.tile_of(target)
+	_refresh_grab()
+
+	# Deep water is impassable unless a floating Rock Jr. has bridged that tile.
+	if GameState.is_water(target_tile) and not GameState.is_water_bridge(target_tile):
+		if water_hint_cd <= 0.0:
+			water_hint_cd = 1.2
+			GameState.popup("Deep water - push the boulder or throw Rock Jr.", target)
+		return false
 
 	# who is in (or moving into) the target tile?
-	var occ = GameState.occupant_at(GameState.tile_of(target), null)
+	var occ = GameState.occupant_at(target_tile, null)
 
 	# bumping an enemy hurts
 	if occ != null and occ.is_in_group("enemy"):
@@ -190,6 +276,14 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 	var chest = GameState.node_at("chest", target)
 	if chest != null and not chest.opened:
 		chest.open()
+		return false
+
+	# the smuggler's counter opens the trade window when bumped
+	var vendor = GameState.node_at("vendor", target)
+	if vendor != null:
+		if vendor_grace <= 0.0:
+			vendor_grace = 0.6
+			vendor.open_shop()
 		return false
 
 	# locked doors need the matching key
@@ -206,8 +300,8 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 	if grabbed != null:
 		rel = ((grabbed.global_position - global_position) / tile).round()
 
-	if grabbed != null and dir != rel:
-		# GRAB: boulder moves together with us
+	if grabbed != null:
+		# GRAB: the boulder always moves exactly one tile with us, never a dial shot.
 		if test_move(global_transform, dir * tile):
 			return false                     # wall in front of us
 		if dir == -rel:
@@ -229,6 +323,8 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 	var sprite := get_node_or_null("Sprite2D") as Sprite2D
 	if sprite and dir.x != 0.0:
 		sprite.flip_h = dir.x < 0.0
+		if carried_torch != null:
+			carried_torch.position.x = -12.0 if sprite.flip_h else 12.0
 
 	last_dir = dir
 	step_target = target
@@ -240,18 +336,21 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 
 
 # SHIFT: kick the boulder away from you. Works while holding Q and while moving.
-# Needs a boulder touching one WHOLE side (up/down/left/right, not a corner) of the tile
-# you are on, or the tile you are walking into. +2 damage, flies 2 tiles at dial 1-2.
+# Works from a whole side (up/down/left/right) or a corner tip. Diagonal kicks launch
+# the boulder diagonally. +2 damage, flies 2 tiles at dial 1-2.
 func _try_kick() -> bool:
 	if dead or kick_cd > 0.0 or not GameState.can_afford_kick():
 		return false
 	var from_pos := step_target if moving else global_position
-	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+	# sides first, then the four corner tips
+	var dirs := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP,
+		Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]
+	for d in dirs:
 		var b = GameState.node_at("boulder", from_pos + d * GameState.TILE)
 		if b != null and b.kick(d):
 			GameState.spend_kick_stamina()
 			kick_cd = KICK_COOLDOWN
-			GameState.shake.emit(2.0)
+			GameState.shake.emit(3.0)
 			_kick_pose(d)
 			return true
 	return false
@@ -271,7 +370,7 @@ func hurt(n: int = 1) -> void:
 		return
 	invuln = INVULN_TIME * Settings.invuln_mult()
 	GameState.damage_player(n)
-	GameState.shake.emit(3.0)
+	GameState.shake.emit(5.0)
 	if GameState.hp <= 0:
 		die()
 
@@ -281,7 +380,12 @@ func die() -> void:
 		return
 	dead = true
 	modulate = Color(1, 0.3, 0.3)
-	GameState.shake.emit(5.0)
+	GameState.shake.emit(10.0)
 	GameState.spawn_blood(global_position, 26, 120.0, Color(0.9, 0.1, 0.12))
+	if Settings.hardcore:
+		GameState.hardcore_failed.emit()
+		await get_tree().create_timer(1.8).timeout
+		GameState.restart_hardcore_run()
+		return
 	await get_tree().create_timer(0.5).timeout
 	GameState.restart_room()

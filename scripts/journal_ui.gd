@@ -114,12 +114,26 @@ func _refresh() -> void:
 	for note in GameState.notes:
 		_add_line(lore_box, "— " + str(note.get("text", "")), Color(0.9, 0.86, 0.74))
 
+	var relic_bonus := GameState.relic_hp_bonus()
+	_add_line(collectible_box, "Relic blessing: +%d max HP" % relic_bonus,
+		Color(0.98, 0.84, 0.42))
+	var until := GameState.relics_until_blessing()
+	if until > 0:
+		_add_line(collectible_box, "%d more relic%s for the next +1 max HP" % [
+			until, "" if until == 1 else "s"], Color(1, 1, 1, 0.58))
+	else:
+		_add_line(collectible_box, "Maximum relic blessing reached.",
+			Color(1, 1, 1, 0.58))
 	if GameState.collectibles.is_empty():
 		_add_line(collectible_box, "No collectibles found yet.", Color(1, 1, 1, 0.55))
 	for item in GameState.collectibles:
 		_add_line(collectible_box, "◆ " + str(item.get("label", "Relic")),
 			Color(0.95, 0.78, 0.35))
 
+	_add_line(secret_box, "Secrets discovered: %d" % GameState.secrets.size(),
+		Color(0.7, 0.9, 1.0))
+	_add_line(secret_box, "Every sealed chamber hides a relic or a cache.",
+		Color(1, 1, 1, 0.58))
 	if GameState.secrets.is_empty():
 		_add_line(secret_box, "No secret chambers discovered yet.", Color(1, 1, 1, 0.55))
 	for secret in GameState.secrets:

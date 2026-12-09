@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c6taqaj7yewng"]
 
 [ext_resource type="Script" uid="uid://cwrkdo7il78er" path="res://scripts/boulder.gd" id="1_7lox5"]
-[ext_resource type="Texture2D" uid="uid://ca16kgjcua1qi" path="res://icon.svg" id="2_wye2t"]
+[ext_resource type="Texture2D" uid="uid://bh6wx4uv7skw2" path="res://assets/art/boulder.png" id="2_7lox5"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_0x52n"]
 size = Vector2(28, 28)
@@ -10,9 +10,8 @@ size = Vector2(28, 28)
 script = ExtResource("1_7lox5")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=570221971]
-modulate = Color(0.27314225, 0.27314225, 0.27314222, 1)
-scale = Vector2(0.25, 0.25)
-texture = ExtResource("2_wye2t")
+scale = Vector2(0.06, 0.06)
+texture = ExtResource("2_7lox5")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1733255617]
 shape = SubResource("RectangleShape2D_0x52n")

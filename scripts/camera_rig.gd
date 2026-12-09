@@ -6,20 +6,25 @@ extends Camera2D
 #   Leave a gap in the wall between two rooms to make a doorway.
 # When you step into another room the game freezes for a moment and the camera glides over.
 # Enemies and turrets only act when you are in THEIR room.
-# Keep room_tiles equal to your viewport (640x360 = 20 x 11 tiles) so one room fills the screen.
+#
+# The 800x450 game viewport is split into a 640x352 map area (top-left) and the HUD
+# panel (right sidebar + bottom strip). The camera is offset so the current room starts
+# at screen (0,0) and fills the map area; the UI panels cover the extra world view.
 
 @export var room_tiles := Vector2i(20, 11)
 @export var transition_time := 0.35
-@export var view_zoom := 0.75
+@export var view_zoom := 1.0
 
 var cell := Vector2i(-999, -999)
 var transitioning := false
-var shake_amp := 0.0
+var shake_strength := 0.0
+var shake_clock := 0.0
+var shake_seed := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS     # keeps running while the game is frozen
-	zoom = Vector2(view_zoom, view_zoom)       # show the room plus its border walls
+	zoom = Vector2(view_zoom, view_zoom)       # 1.0 fills the 640x352 map area exactly
 	GameState.room_tiles = room_tiles
 	make_current()
 	_snap_to_player.call_deferred()
@@ -35,7 +40,11 @@ func _player():
 
 
 func _room_center(c: Vector2i) -> Vector2:
-	return (Vector2(c) + Vector2(0.5, 0.5)) * Vector2(room_tiles) * GameState.TILE
+	# top-left of the room in world space
+	var origin := Vector2(c) * Vector2(room_tiles) * GameState.TILE
+	# place that corner at screen (0,0): the camera center is half the visible world
+	var visible := get_viewport().get_visible_rect().size / maxf(zoom.x, 0.01)
+	return origin + visible * 0.5
 
 
 func _snap_to_player() -> void:
@@ -47,17 +56,32 @@ func _snap_to_player() -> void:
 
 
 func add_shake(amount: float) -> void:
-	shake_amp = minf(shake_amp + amount * Settings.shake_scale, 24.0)
+	if amount <= 0.0 or Settings.shake_scale <= 0.0:
+		return
+	var scaled := amount * Settings.shake_scale
+	# Start a fresh phase for a new impact; stacking hits simply raise the strength.
+	if shake_strength <= 0.05:
+		shake_clock = 0.0
+		shake_seed = randf() * TAU
+	shake_strength = minf(shake_strength + scaled, 18.0)
 
 
 func _process(delta: float) -> void:
-	# screen shake: random jitter that dies away quickly, snapped to whole pixels
-	if shake_amp > 0.3:
-		offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake_amp
-		offset = offset.round()
-		shake_amp = lerpf(shake_amp, 0.0, 1.0 - exp(-9.0 * delta))
+	# Screen shake: smooth multi-frequency drift with a short decay. Amplitudes are tuned
+	# so a light Q bump is almost subliminal, while a heavy dial hit actually moves the frame.
+	if shake_strength > 0.05:
+		shake_clock += delta
+		var amp := minf(shake_strength, 18.0) * 0.55
+		var t := shake_clock
+		var nx := sin(t * 38.0 + shake_seed) * 0.65 \
+			+ sin(t * 73.0 + shake_seed * 2.3) * 0.35
+		var ny := sin(t * 43.0 + shake_seed * 1.7) * 0.65 \
+			+ sin(t * 67.0 + shake_seed * 0.9) * 0.35
+		offset = Vector2(nx, ny) * amp
+		shake_strength = maxf(shake_strength - delta * (7.0 + shake_strength * 0.9), 0.0)
 	else:
-		shake_amp = 0.0
+		shake_strength = 0.0
+		shake_clock = 0.0
 		offset = Vector2.ZERO
 
 	if transitioning:
@@ -74,6 +98,8 @@ func _process(delta: float) -> void:
 
 func _switch_room(new_cell: Vector2i) -> void:
 	transitioning = true
+	shake_strength = 0.0
+	offset = Vector2.ZERO
 	cell = new_cell
 	get_tree().paused = true
 	var tw := create_tween()

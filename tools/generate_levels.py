@@ -65,6 +65,8 @@ LEVELS = [
             O("note", 3, 2), O("chest", 16, 8, loot=0, amount=8),
             O("collectible", 18, 2, item_id="C01", label="Cracked medallion"),
             O("decor", 1, 1, kind=7), O("decor", 18, 8, kind=2),
+            O("decor", 8, 0, kind=0, wall=True),
+            O("decor", 18, 10, kind=5, wall=True),
         ],
     ),
     dict(
@@ -89,6 +91,8 @@ LEVELS = [
             O("note", 16, 2), O("note", 30, 8), O("chest", 16, 8, loot=4, amount=2),
             O("collectible", 1, 1, item_id="C03", label="Rusty keyring"),
             O("decor", 20, 1, kind=0), O("decor", 38, 9, kind=2),
+            O("decor", 24, 10, kind=6, wall=True),
+            O("decor", 35, 0, kind=5, wall=True),
         ],
     ),
     dict(
@@ -108,7 +112,7 @@ LEVELS = [
         walls=[(x, 4) for x in range(1, 19) if x != 9] + [(4, 1), (4, 3)],
         objects=[
             O("player", 3, 7), O("boulder", 6, 7), O("exit", 9, 1),
-            O("door", 9, 4, link_id="a"), O("lever", 16, 8, link_id="a", hold_time=5.0),
+            O("door", 9, 4, link_id="a"), O("lever", 16, 8, link_id="a"),
             O("enemy", 12, 7, mode=1), O("turret", 15, 7, mode=1), O("turret", 15, 2, mode=1),
             O("note", 3, 2), O("chest", 16, 2, loot=5, amount=1),
             O("lever", 2, 8, link_id="secret"),
@@ -134,6 +138,7 @@ LEVELS = [
     dict(
         file="07", title="Crossroads", rooms=(2, 2), start_dial=1, max_dial=11,
         doorways=[(19, 5), (9, 10), (29, 10)],
+        walls=[(1, 13), (2, 13), (3, 13), (4, 11), (4, 12)],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 19),
             O("key", 3, 2, key_id="gold"), O("key", 30, 2, key_id="red"),
@@ -145,6 +150,12 @@ LEVELS = [
             O("chest", 36, 8, loot=5, amount=1), O("chest", 3, 12, loot=4, amount=2),
             O("turret", 33, 19, mode=1),
             O("collectible", 1, 1, item_id="C07", label="Crossroads charm"),
+            # Optional vault: leave the boulder on the plate to hold the hidden door open.
+            O("plate", 9, 12, link_id="vault7"),
+            O("hidden_door", 2, 13, link_id="vault7", secret_id="S07",
+              secret_name="Debtor's cell"),
+            O("collectible", 2, 11, item_id="C13", label="Debtor's tally"),
+            O("chest", 1, 12, loot=6, amount=1),
             O("decor", 1, 20, kind=7), O("decor", 38, 20, kind=4),
         ],
     ),
@@ -160,6 +171,7 @@ LEVELS = [
             O("turret", 33, 2, mode=1), O("chest", 36, 8, loot=4, amount=2),
             O("lever", 36, 9, link_id="secret"),
             O("hidden_door", 29, 10, link_id="secret", secret_id="S08", secret_name="Smuggler's room"),
+            O("vendor", 34, 15),
             O("collectible", 30, 16, item_id="C08", label="Cellar reliquary"),
             O("chest", 36, 16, loot=0, amount=6),
             O("decor", 24, 15, kind=3), O("decor", 36, 18, kind=5),
@@ -170,10 +182,12 @@ LEVELS = [
         walls=[(x, 5) for x in range(1, 19) if x not in (9, 15)],
         objects=[
             O("player", 3, 7), O("boulder", 6, 7), O("exit", 9, 1),
-            O("door", 9, 5, link_id="a"), O("lever", 16, 8, link_id="a", hold_time=6.0),
+            O("door", 9, 5, link_id="a"), O("lever", 16, 8, link_id="a"),
             O("turret", 3, 2, mode=1), O("turret", 16, 2, mode=1),
             O("enemy", 12, 7, mode=1), O("bishop", 12, 2),
             O("breakable", 15, 5), O("note", 3, 8), O("chest", 14, 8, loot=5, amount=1),
+            # C09 sits on a tiny island; bridge one water tile with Rock Jr. to reach it.
+            O("water", 1, 8), O("water", 2, 9),
             O("collectible", 1, 9, item_id="C09", label="Antechamber sigil"),
             O("decor", 18, 1, kind=0),
         ],
@@ -181,7 +195,8 @@ LEVELS = [
     dict(
         file="10", title="The Vault", rooms=(2, 1), start_dial=1, max_dial=10,
         doorways=[(19, 5)],
-        walls=[(4, 1), (4, 3), (1, 4), (2, 4), (3, 4)],
+        walls=[(4, 1), (4, 3), (1, 4), (2, 4), (3, 4),
+               (20, 6), (21, 6), (22, 6), (23, 6), (23, 7), (23, 9)],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 2),
             O("key", 3, 8, key_id="green"), O("door", 19, 5, key_id="green"),
@@ -194,20 +209,34 @@ LEVELS = [
             O("hidden_door", 4, 2, link_id="secret", secret_id="S10", secret_name="Vault niche"),
             O("secret_cover", 2, 2, secret_id="S10"),
             O("collectible", 2, 1, item_id="C10", label="Gilded cog"),
+            # Strongroom sealed behind a boulder-weighted plate.
+            O("plate", 26, 8, link_id="vault10"),
+            O("hidden_door", 23, 8, link_id="vault10", secret_id="S10B",
+              secret_name="The sealed strongroom"),
+            O("collectible", 21, 9, item_id="C14", label="Sealed ledger"),
+            O("chest", 20, 7, loot=6, amount=1),
+            O("chest", 22, 9, loot=5, amount=1),
             O("decor", 1, 2, kind=7), O("decor", 3, 3, kind=4),
         ],
     ),
     dict(
         file="11", title="The Gauntlet", rooms=(1, 1), start_dial=6, max_dial=11,
-        walls=[(6, y) for y in range(1, 10) if y != 5] + [(13, y) for y in range(1, 10) if y != 5],
+        walls=[(6, y) for y in range(1, 10) if y != 5]
+               + [(13, y) for y in range(1, 10) if y != 5]
+               + [(x, 7) for x in range(14, 19)],
         objects=[
             O("player", 2, 7), O("boulder", 3, 7), O("exit", 18, 2),
             O("breakable", 6, 5), O("breakable", 13, 5),
+            O("key", 11, 6, key_id="blue"), O("door", 16, 7, key_id="blue"),
             O("enemy", 8, 3, mode=1), O("enemy", 8, 7, mode=1),
-            O("bishop", 16, 3), O("enemy", 16, 7, mode=1),
+            O("bishop", 16, 3), O("enemy", 17, 6, mode=1),
             O("turret", 10, 2, mode=1), O("turret", 10, 8, mode=1),
             O("note", 18, 8), O("chest", 2, 2, loot=4, amount=2),
             O("collectible", 1, 1, item_id="C11", label="Gauntlet medal"),
+            # Blue-key vault under the Gauntlet's right-hand lane.
+            O("collectible", 15, 8, item_id="C15", label="Vault sigil"),
+            O("chest", 17, 9, loot=6, amount=1),
+            O("chest", 14, 8, loot=5, amount=1),
             O("decor", 18, 9, kind=6),
         ],
     ),
@@ -216,7 +245,7 @@ LEVELS = [
         walls=[(8, 3), (8, 7), (12, 3), (12, 7)],
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 16, 1, require_clear=True),
-            O("boss", 14, 4, boss_hp=24),
+            O("boss", 14, 4, boss_hp=60),
             O("turret", 3, 2, mode=1), O("turret", 16, 8, mode=1),
             O("note", 2, 8),
             O("collectible", 1, 9, item_id="C12", label="Furnace ember"),
@@ -244,7 +273,9 @@ PA_LINES = {
 
 # Extra enemies per level. The generator appends these to each level's objects, so the
 # difficulty curve can be tuned here without touching the room layouts above.
-# attack: 0 none, 1 melee, 2 charge, 3 shoot, 4 mortar. mode: 0 patrol, 1 hunter, 2 ambush, 3 guard.
+# Normal enemies are melee-only: attack 0 none, 1 melee, 2 charge.
+# `elite` uses the same scene with elite=true and a larger max_hp.
+# mode: 0 patrol, 1 hunter, 2 ambush, 3 guard.
 REINFORCEMENTS = {
     "01": [
         O("enemy", 13, 3),
@@ -255,62 +286,66 @@ REINFORCEMENTS = {
         O("enemy", 5, 2, mode=3),
     ],
     "03": [
-        O("enemy", 24, 2),
+        O("elite", 24, 2, max_hp=14),
         O("enemy", 33, 7),
         O("enemy", 28, 9, mode=2),
     ],
     "04": [
         O("enemy", 8, 3, attack=1),
         O("enemy", 14, 6, attack=1),
-        O("enemy", 17, 4),
+        O("elite", 17, 4, max_hp=16),
     ],
     "05": [
         O("enemy", 7, 5),
         O("enemy", 13, 3, mode=3, attack=1),
-        O("enemy", 17, 6, attack=1),
+        O("elite", 17, 6, max_hp=20, attack=1),
     ],
     "06": [
-        O("enemy", 7, 2),
+        O("elite", 7, 2, max_hp=24),
         O("enemy", 13, 8, attack=1),
         O("enemy", 4, 5, mode=2),
     ],
     "07": [
-        O("enemy", 25, 12),
+        O("elite", 25, 12, max_hp=28, attack=1),
         O("enemy", 22, 4, attack=2),
         O("enemy", 8, 14, mode=3, attack=1),
         O("enemy", 33, 8),
     ],
     "08": [
-        O("enemy", 10, 12),
+        O("enemy", 10, 3),
         O("enemy", 25, 2, attack=2),
-        O("enemy", 33, 12, mode=2),
-        O("enemy", 20, 18, attack=1),
+        O("elite", 33, 8, max_hp=32, mode=2, attack=1),
+        O("enemy", 25, 8, attack=1),
     ],
     "09": [
-        O("enemy", 13, 2),
-        O("enemy", 16, 6, attack=3),
+        O("elite", 13, 2, max_hp=36),
+        O("enemy", 16, 6, attack=2),
         O("enemy", 2, 8, mode=2, attack=1),
     ],
     "10": [
         O("enemy", 8, 2, attack=2),
-        O("enemy", 24, 5, attack=3),
-        O("enemy", 33, 5, mode=3, attack=2),
+        O("enemy", 24, 5, attack=2),
+        O("elite", 33, 5, max_hp=40, mode=3, attack=2),
     ],
     "11": [
         O("enemy", 3, 6, attack=1),
         O("enemy", 9, 4, attack=2),
-        O("enemy", 16, 6, attack=3),
+        O("elite", 16, 6, max_hp=44, attack=2),
     ],
     "12": [
         O("enemy", 2, 5, attack=2),
-        O("enemy", 17, 5, attack=3),
-        O("enemy", 10, 2, mode=2, attack=1),
+        O("enemy", 17, 5, attack=2),
+        O("elite", 10, 2, max_hp=48, mode=2, attack=1),
     ],
 }
 
 # Wall torches: three per room, on the first free spots from this list. They are the light
-# sources the darkness overlay uses, so every room needs a few.
+# sources the darkness overlay uses, so every room needs a few. They are generated as
+# wall-mounted decor so they snap onto the wall face above/below them.
 TORCH_SPOTS = [(3, 1), (16, 1), (3, 9), (16, 9), (9, 1), (9, 9), (12, 1), (12, 9)]
+
+# Decor kinds that hang on a wall by default: banner, torch, cobweb, chains.
+WALL_KINDS = {0, 1, 5, 6}
 
 META = {
     "player": ("PackedScene", "res://scenes/player.tscn", "Player"),
@@ -319,6 +354,7 @@ META = {
     "door": ("PackedScene", "res://scenes/door.tscn", "door"),
     "lever": ("PackedScene", "res://scenes/lever.tscn", "lever"),
     "enemy": ("PackedScene", "res://scenes/enemy.tscn", "enemy"),
+    "elite": ("PackedScene", "res://scenes/enemy.tscn", "elite"),
     "bishop": ("PackedScene", "res://scenes/bishop.tscn", "bishop"),
     "turret": ("PackedScene", "res://scenes/turret.tscn", "turret"),
     "chest": ("PackedScene", "res://scenes/chest.tscn", "chest"),
@@ -330,6 +366,9 @@ META = {
     "decor": ("PackedScene", "res://scenes/decor.tscn", "decor"),
     "hidden_door": ("PackedScene", "res://scenes/hidden_door.tscn", "hidden_door"),
     "secret_cover": ("PackedScene", "res://scenes/secret_cover.tscn", "secret_cover"),
+    "plate": ("PackedScene", "res://scenes/pressure_plate.tscn", "plate"),
+    "water": ("PackedScene", "res://scenes/water.tscn", "water"),
+    "vendor": ("PackedScene", "res://scenes/vendor.tscn", "vendor"),
 }
 
 
@@ -369,7 +408,7 @@ def validate(lv, walls, w, h):
         if not (0 <= x < w and 0 <= y < h):
             errs.append(f"{ob['t']} out of bounds at {x},{y}")
             continue
-        if (x, y) in walls:
+        if (x, y) in walls and not (ob["t"] == "decor" and ob.get("wall")):
             errs.append(f"{ob['t']} inside wall at {x},{y}")
         if (x, y) in occupied and ob["t"] not in ("note",):
             errs.append(f"duplicate object at {x},{y}: {ob['t']}")
@@ -403,7 +442,7 @@ def add_torches(lv, walls, w, h):
                     continue
                 if (x, y) in walls or (x, y) in occupied:
                     continue
-                lv["objects"].append(O("decor", x, y, kind=1))
+                lv["objects"].append(O("decor", x, y, kind=1, wall=True))
                 occupied.add((x, y))
                 placed += 1
 
@@ -434,9 +473,13 @@ def node_props(ob):
         props.append(f'key_id = "{ob["key_id"]}"')
     elif t == "note":
         props.append(f'note_id = "{ob["note_id"]}"')
-    elif t == "enemy":
+    elif t in ("enemy", "elite"):
+        if t == "elite":
+            props.append("elite = true")
         props.append(f'mode = {ob.get("mode", 1)}')
-        if ob.get("attack"):
+        if t == "elite":
+            props.append(f'attack = {ob.get("attack", 1)}')   # elites default to melee
+        elif ob.get("attack"):
             props.append(f"attack = {ob['attack']}")
         if ob.get("max_hp"):
             props.append(f'max_hp = {ob["max_hp"]}')
@@ -462,6 +505,10 @@ def node_props(ob):
         props.append(f'kind = {ob.get("kind", 0)}')
         if ob.get("flip"):
             props.append("flip = true")
+        if ob.get("wall"):
+            props.append("wall_mounted = true")
+        if ob.get("wall_side"):
+            props.append(f'wall_side = {ob["wall_side"]}')
     elif t == "hidden_door":
         props.append(f'link_id = "{ob.get("link_id", "secret")}"')
         props.append(f'secret_id = "{ob["secret_id"]}"')
@@ -469,6 +516,10 @@ def node_props(ob):
     elif t == "secret_cover":
         props.append(f'secret_id = "{ob["secret_id"]}"')
         props.append("size_tiles = Vector2i(3, 3)")
+    elif t == "plate":
+        props.append(f'link_id = "{ob.get("link_id", "a")}"')
+        if not ob.get("boulder_only", True):
+            props.append("boulder_only = false")
     return props
 
 
@@ -478,6 +529,10 @@ def write_level(lv, note_index):
     if not lv.get("_prepared"):
         lv["objects"].extend(REINFORCEMENTS.get(lv["file"], []))
         lv["_prepared"] = True
+    # Wall-friendly props snap to the nearest wall face unless the designer opts out.
+    for ob in lv["objects"]:
+        if ob["t"] == "decor" and ob.get("kind", 0) in WALL_KINDS:
+            ob.setdefault("wall", True)
     walls = build_walls(lv, w, h)
     if not lv.get("_torched"):
         add_torches(lv, walls, w, h)
@@ -548,6 +603,7 @@ def write_level(lv, note_index):
     header += [
         "",
         '[node name="Walls" type="TileMapLayer" parent="."]',
+        "z_index = -2",
         f'tile_map_data = PackedByteArray("{tile_data(walls)}")',
         f'tile_set = ExtResource("{ext_id["tiles"]}")',
         "",

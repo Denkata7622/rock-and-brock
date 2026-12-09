@@ -7,11 +7,11 @@ extends "res://scripts/enemy.gd"
 #   2  below 66%: alternates fan (5) and mortar volley (3)
 #   3  below 33%: bolt ring, mortar volley (5), wide fan (7); moves faster
 # Each phase change: 1.2s invulnerable + a shockwave around the boss. Step away!
-# Dial damage is not capped, but the top dial (23) still cannot one-shot 24 HP.
+# The boss has 60 HP, so dial 11's 50-damage forbidden strike leaves it wounded.
 # Dies -> restores stamina. Put a "Require Clear" exit behind it.
 
 @export var boss_name := "THE FURNACE"
-@export var boss_hp := 24
+@export var boss_hp := 60
 @export var visual_size := 64.0   # sprite is drawn this many pixels wide; hitbox stays 1 tile
 
 var phase := 1
@@ -28,6 +28,7 @@ func _ready() -> void:
 	attack = Attack.NONE
 	contact_damage = 2
 	stuns = false
+	xp_reward = 140
 	super._ready()
 	attack_clock = 2.5 * Settings.cooldown_mult()
 	base_color = Color(1.0, 0.6, 0.3)

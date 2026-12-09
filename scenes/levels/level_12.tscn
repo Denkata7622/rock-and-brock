@@ -1,20 +1,21 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="0_boss"]
 [ext_resource type="PackedScene" path="res://scenes/boulder.tscn" id="1_boulder"]
 [ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2_camera"]
 [ext_resource type="PackedScene" path="res://scenes/collectible.tscn" id="3_collectible"]
 [ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="4_decor"]
-[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="5_enemy"]
-[ext_resource type="PackedScene" path="res://scenes/exit.tscn" id="6_exit"]
-[ext_resource type="Script" path="res://scripts/level.gd" id="7_level"]
-[ext_resource type="PackedScene" path="res://scenes/lore_note.tscn" id="8_note"]
-[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="9_player"]
-[ext_resource type="TileSet" path="res://scenes/levels/tileset.tres" id="10_tiles"]
-[ext_resource type="PackedScene" path="res://scenes/turret.tscn" id="11_turret"]
+[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="5_elite"]
+[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="6_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/exit.tscn" id="7_exit"]
+[ext_resource type="Script" path="res://scripts/level.gd" id="8_level"]
+[ext_resource type="PackedScene" path="res://scenes/lore_note.tscn" id="9_note"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="10_player"]
+[ext_resource type="TileSet" path="res://scenes/levels/tileset.tres" id="11_tiles"]
+[ext_resource type="PackedScene" path="res://scenes/turret.tscn" id="12_turret"]
 
 [node name="Level" type="Node2D"]
-script = ExtResource("7_level")
+script = ExtResource("8_level")
 room_title = "The Furnace"
 start_dial = 3
 max_dial = 11
@@ -22,36 +23,37 @@ pa_speaker = "IXALUNE"
 pa_line = "Thank you for visiting the engine. Mind the heat."
 
 [node name="Walls" type="TileMapLayer" parent="."]
+z_index = -2
 tile_map_data = PackedByteArray("AAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAACAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAJAAAAAAAAAAAAAAAKAAAAAAAAAAAAAAALAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAANAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAARAAAAAAAAAAAAAAASAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAATAAEAAAAAAAAAAAAAAAIAAAAAAAAAAAATAAIAAAAAAAAAAAAAAAMAAAAAAAAAAAAIAAMAAAAAAAAAAAAMAAMAAAAAAAAAAAATAAMAAAAAAAAAAAAAAAQAAAAAAAAAAAATAAQAAAAAAAAAAAAAAAUAAAAAAAAAAAATAAUAAAAAAAAAAAAAAAYAAAAAAAAAAAATAAYAAAAAAAAAAAAAAAcAAAAAAAAAAAAIAAcAAAAAAAAAAAAMAAcAAAAAAAAAAAATAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAATAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAATAAkAAAAAAAAAAAAAAAoAAAAAAAAAAAABAAoAAAAAAAAAAAACAAoAAAAAAAAAAAADAAoAAAAAAAAAAAAEAAoAAAAAAAAAAAAFAAoAAAAAAAAAAAAGAAoAAAAAAAAAAAAHAAoAAAAAAAAAAAAIAAoAAAAAAAAAAAAJAAoAAAAAAAAAAAAKAAoAAAAAAAAAAAALAAoAAAAAAAAAAAAMAAoAAAAAAAAAAAANAAoAAAAAAAAAAAAOAAoAAAAAAAAAAAAPAAoAAAAAAAAAAAAQAAoAAAAAAAAAAAARAAoAAAAAAAAAAAASAAoAAAAAAAAAAAATAAoAAAAAAAAAAAA=")
-tile_set = ExtResource("10_tiles")
+tile_set = ExtResource("11_tiles")
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(320, 180)
 script = ExtResource("2_camera")
 
-[node name="Player" parent="." instance=ExtResource("9_player")]
+[node name="Player" parent="." instance=ExtResource("10_player")]
 position = Vector2(112.0, 240.0)
 
 [node name="boulder" parent="." instance=ExtResource("1_boulder")]
 position = Vector2(176.0, 240.0)
 
-[node name="exit" parent="." instance=ExtResource("6_exit")]
+[node name="exit" parent="." instance=ExtResource("7_exit")]
 position = Vector2(528.0, 48.0)
 require_clear = true
 
 [node name="boss" parent="." instance=ExtResource("0_boss")]
 position = Vector2(464.0, 144.0)
-boss_hp = 24
+boss_hp = 60
 
-[node name="turret" parent="." instance=ExtResource("11_turret")]
+[node name="turret" parent="." instance=ExtResource("12_turret")]
 position = Vector2(112.0, 80.0)
 mode = 1
 
-[node name="turret2" parent="." instance=ExtResource("11_turret")]
+[node name="turret2" parent="." instance=ExtResource("12_turret")]
 position = Vector2(528.0, 272.0)
 mode = 1
 
-[node name="note" parent="." instance=ExtResource("8_note")]
+[node name="note" parent="." instance=ExtResource("9_note")]
 position = Vector2(80.0, 272.0)
 note_id = "L12N17"
 
@@ -63,30 +65,36 @@ label = "Furnace ember"
 [node name="decor" parent="." instance=ExtResource("4_decor")]
 position = Vector2(592.0, 48.0)
 kind = 5
+wall_mounted = true
 
-[node name="enemy" parent="." instance=ExtResource("5_enemy")]
+[node name="enemy" parent="." instance=ExtResource("6_enemy")]
 position = Vector2(80.0, 176.0)
 mode = 1
 attack = 2
 
-[node name="enemy2" parent="." instance=ExtResource("5_enemy")]
+[node name="enemy2" parent="." instance=ExtResource("6_enemy")]
 position = Vector2(560.0, 176.0)
 mode = 1
-attack = 3
+attack = 2
 
-[node name="enemy3" parent="." instance=ExtResource("5_enemy")]
+[node name="elite" parent="." instance=ExtResource("5_elite")]
 position = Vector2(336.0, 80.0)
+elite = true
 mode = 2
 attack = 1
+max_hp = 48
 
 [node name="decor2" parent="." instance=ExtResource("4_decor")]
 position = Vector2(112.0, 48.0)
 kind = 1
+wall_mounted = true
 
 [node name="decor3" parent="." instance=ExtResource("4_decor")]
 position = Vector2(112.0, 304.0)
 kind = 1
+wall_mounted = true
 
 [node name="decor4" parent="." instance=ExtResource("4_decor")]
 position = Vector2(528.0, 304.0)
 kind = 1
+wall_mounted = true

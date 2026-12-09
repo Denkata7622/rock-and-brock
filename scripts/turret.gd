@@ -84,18 +84,24 @@ func _aim_at(p) -> Vector2:
 	return (target - global_position).normalized()
 
 
+func _vision_reach() -> float:
+	# Torchlight exposes the player to tracking turrets just like it does to guards.
+	return float(range_tiles) * GameState.TILE * GameState.torch_sight_mult()
+
+
 func _ray_len(dir: Vector2) -> float:
-	var far := global_position + dir * range_tiles * GameState.TILE
+	var reach := _vision_reach()
+	var far := global_position + dir * reach
 	var q := PhysicsRayQueryParameters2D.create(global_position, far, 1)
 	q.exclude = [get_rid()]
 	var hit := get_world_2d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
-		return float(range_tiles * GameState.TILE)
+		return reach
 	return global_position.distance_to(hit["position"])
 
 
 func _can_see(pos: Vector2) -> bool:
-	if global_position.distance_to(pos) > range_tiles * GameState.TILE:
+	if global_position.distance_to(pos) > _vision_reach():
 		return false
 	var q := PhysicsRayQueryParameters2D.create(global_position, pos, 1)
 	q.exclude = [get_rid()]

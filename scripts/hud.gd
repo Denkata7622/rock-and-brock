@@ -1,6 +1,12 @@
 extends CanvasLayer
 # Built entirely in code, created by level.gd. No scene needed.
 
+const VIEW_SIZE := Vector2(800, 450)
+const SIDEBAR_X := 640.0
+const SIDEBAR_W := 160.0
+const BOTTOM_Y := 352.0
+const BOTTOM_H := 98.0
+
 const DialView := preload("res://scripts/dial_view.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const InventoryUI := preload("res://scripts/inventory_ui.gd")
@@ -8,13 +14,18 @@ const HotbarUI := preload("res://scripts/hotbar_ui.gd")
 const JournalUI := preload("res://scripts/journal_ui.gd")
 const SettingsMenu := preload("res://scripts/settings_menu.gd")
 const DialWheel := preload("res://scripts/dial_wheel.gd")
+const HealthBar := preload("res://scripts/health_bar.gd")
+const KeyIcons := preload("res://scripts/key_icons.gd")
+const VendorShop := preload("res://scripts/vendor_shop.gd")
 
 var room_title := ""
-var hp_label: Label
+var health_bar
+var key_icons
 var dial_label: Label
 var stamina_bg: ColorRect
 var stamina_fill: ColorRect
 var stamina_label: Label
+var grab_label: Label
 var time_label: Label
 var dial_view
 var hotbar
@@ -37,121 +48,222 @@ var pa_speaker := ""
 var pa_text := ""
 var pa_panel: PanelContainer
 var pa_label: Label
+var forbidden_tint: ColorRect
+var tint_tween: Tween
+var hardcore_overlay: Control
 var _ui_paused := false
+var xp_label: Label
+var xp_bg: ColorRect
+var xp_fill: ColorRect
+var coins_label: Label
+var hostiles_label: Label
+var vendor_shop
+var _hostile_timer := 0.0
+var _last_hostiles := -1
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10     # above the darkness overlay (layer 5), which sits above the world
+	add_to_group("hud")
 
-	# compact top strip: status only, so the play area stays clear
-	var top_bar := PanelContainer.new()
-	top_bar.position = Vector2.ZERO
-	top_bar.size = Vector2(640, 22)
-	top_bar.custom_minimum_size = Vector2(640, 22)
-	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top_style := StyleBoxFlat.new()
-	top_style.bg_color = Color(0.03, 0.03, 0.05, 0.55)
-	top_bar.add_theme_stylebox_override("panel", top_style)
-	add_child(top_bar)
+	# dial 11 heat: a red wash behind the HUD, stronger while the forbidden strike charges
+	forbidden_tint = ColorRect.new()
+	forbidden_tint.color = Color(0.75, 0.03, 0.02, 0.0)
+	forbidden_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(forbidden_tint)
+	forbidden_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var top_margin := MarginContainer.new()
-	top_margin.add_theme_constant_override("margin_left", 6)
-	top_margin.add_theme_constant_override("margin_right", 6)
-	top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_bar.add_child(top_margin)
+	# Opaque UI frame around the 640x352 map: right sidebar + bottom strip.
+	var side_bg := ColorRect.new()
+	side_bg.position = Vector2(SIDEBAR_X, 0)
+	side_bg.size = Vector2(SIDEBAR_W, BOTTOM_Y)
+	side_bg.color = Color(0.032, 0.034, 0.048, 1.0)
+	side_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(side_bg)
 
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_margin.add_child(row)
+	var bottom_bg := ColorRect.new()
+	bottom_bg.position = Vector2(0, BOTTOM_Y)
+	bottom_bg.size = Vector2(VIEW_SIZE.x, BOTTOM_H)
+	bottom_bg.color = Color(0.028, 0.03, 0.042, 1.0)
+	bottom_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bottom_bg)
+
+	var side_edge := ColorRect.new()
+	side_edge.position = Vector2(SIDEBAR_X - 1.0, 0)
+	side_edge.size = Vector2(1, BOTTOM_Y)
+	side_edge.color = Color(0.25, 0.27, 0.33, 0.8)
+	side_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(side_edge)
+
+	var bottom_edge := ColorRect.new()
+	bottom_edge.position = Vector2(0, BOTTOM_Y - 1.0)
+	bottom_edge.size = Vector2(VIEW_SIZE.x, 1)
+	bottom_edge.color = Color(0.25, 0.27, 0.33, 0.8)
+	bottom_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bottom_edge)
 
 	var title := Label.new()
+	title.position = Vector2(SIDEBAR_X + 9, 8)
+	title.size = Vector2(SIDEBAR_W - 18, 16)
 	title.text = room_title
-	title.add_theme_font_size_override("font_size", 10)
-	row.add_child(title)
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color(0.92, 0.9, 0.84))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(title)
 
-	hp_label = Label.new()
-	hp_label.add_theme_font_size_override("font_size", 10)
-	row.add_child(hp_label)
+	# health bar where the old "HP x/y" line lived; the key ring sits beside it
+	health_bar = HealthBar.new()
+	health_bar.position = Vector2(8, 354)
+	health_bar.size = Vector2(210, 20)
+	add_child(health_bar)
+
+	key_icons = KeyIcons.new()
+	key_icons.position = Vector2(228, 354)
+	key_icons.size = Vector2(100, 20)
+	add_child(key_icons)
+
+	var keys_caption := Label.new()
+	keys_caption.position = Vector2(228, 374)
+	keys_caption.size = Vector2(100, 10)
+	keys_caption.text = "KEYS"
+	keys_caption.add_theme_font_size_override("font_size", 8)
+	keys_caption.modulate = Color(1, 1, 1, 0.4)
+	keys_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(keys_caption)
+
+	# XP/level and coins sit in the free bottom-centre gap, between the key ring and dial.
+	xp_label = Label.new()
+	xp_label.position = Vector2(334, 353)
+	xp_label.size = Vector2(138, 14)
+	xp_label.add_theme_font_size_override("font_size", 10)
+	xp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(xp_label)
+
+	coins_label = Label.new()
+	coins_label.position = Vector2(334, 367)
+	coins_label.size = Vector2(138, 12)
+	coins_label.add_theme_font_size_override("font_size", 9)
+	coins_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3))
+	coins_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(coins_label)
+
+	xp_bg = ColorRect.new()
+	xp_bg.position = Vector2(334, 382)
+	xp_bg.size = Vector2(138, 6)
+	xp_bg.color = Color(0.04, 0.05, 0.07, 0.95)
+	xp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(xp_bg)
+
+	xp_fill = ColorRect.new()
+	xp_fill.position = Vector2(334, 382)
+	xp_fill.size = Vector2(0, 6)
+	xp_fill.color = Color(0.55, 0.75, 1.0)
+	xp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(xp_fill)
 
 	dial_label = Label.new()
+	dial_label.position = Vector2(480, 358)
+	dial_label.size = Vector2(150, 50)
 	dial_label.add_theme_font_size_override("font_size", 10)
-	row.add_child(dial_label)
+	dial_label.add_theme_constant_override("line_spacing", 1)
+	dial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dial_label)
 
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(spacer)
-
-	time_label = Label.new()
-	time_label.add_theme_font_size_override("font_size", 10)
-	row.add_child(time_label)
-
-	# stamina strip under the top bar, left side
 	stamina_bg = ColorRect.new()
-	stamina_bg.position = Vector2(8, 24)
-	stamina_bg.size = Vector2(104, 7)
-	stamina_bg.color = Color(0.04, 0.05, 0.07, 0.9)
+	stamina_bg.position = Vector2(8, 386)
+	stamina_bg.size = Vector2(210, 7)
+	stamina_bg.color = Color(0.04, 0.05, 0.07, 0.95)
 	stamina_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stamina_bg)
 
 	stamina_fill = ColorRect.new()
-	stamina_fill.position = Vector2(8, 24)
-	stamina_fill.size = Vector2(104, 7)
+	stamina_fill.position = Vector2(8, 386)
+	stamina_fill.size = Vector2(210, 7)
 	stamina_fill.color = Color(0.45, 0.9, 0.55)
 	stamina_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stamina_fill)
 
 	stamina_label = Label.new()
-	stamina_label.position = Vector2(8, 33)
-	stamina_label.size = Vector2(108, 12)
-	stamina_label.add_theme_font_size_override("font_size", 10)
+	stamina_label.position = Vector2(8, 395)
+	stamina_label.size = Vector2(210, 12)
+	stamina_label.add_theme_font_size_override("font_size", 9)
 	stamina_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stamina_label)
 
-	# rotary dial, bottom-right margin, outside the room
+	grab_label = Label.new()
+	grab_label.position = Vector2(8, 409)
+	grab_label.size = Vector2(230, 20)
+	grab_label.add_theme_font_size_override("font_size", 8)
+	grab_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	grab_label.modulate = Color(1, 1, 1, 0.5)
+	grab_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(grab_label)
+
+	# rotary dial in the sidebar, outside the map
 	dial_view = DialView.new()
-	dial_view.position = Vector2(560, 268)
+	dial_view.position = Vector2(712, 360)
 	dial_view.size = Vector2(80, 80)
 	add_child(dial_view)
 
-	# hotbar, bottom-center
-	hotbar = HotbarUI.new()
-	hotbar.position = Vector2(252, 312)
-	add_child(hotbar)
-
-	remote_hint = Label.new()
-	remote_hint.position = Vector2(198, 290)
-	remote_hint.size = Vector2(244, 16)
-	remote_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	remote_hint.add_theme_font_size_override("font_size", 10)
-	remote_hint.modulate = Color(1.0, 0.85, 0.4)
-	remote_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	remote_hint.visible = false
-	add_child(remote_hint)
-
-	# boss bar, under the top strip
+	# boss bar in the sidebar
 	boss_box = VBoxContainer.new()
-	boss_box.position = Vector2(200, 22)
+	boss_box.position = Vector2(SIDEBAR_X + 9, 100)
+	boss_box.custom_minimum_size = Vector2(SIDEBAR_W - 18, 0)
 	boss_box.visible = false
 	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(boss_box)
 	boss_label = Label.new()
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_label.add_theme_font_size_override("font_size", 10)
+	boss_label.add_theme_font_size_override("font_size", 9)
 	boss_box.add_child(boss_label)
 	boss_bar = ProgressBar.new()
 	boss_bar.show_percentage = false
-	boss_bar.custom_minimum_size = Vector2(240, 8)
+	boss_bar.custom_minimum_size = Vector2(SIDEBAR_W - 18, 8)
 	boss_bar.modulate = Color(1.0, 0.4, 0.4)
 	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_box.add_child(boss_bar)
 
+	remote_hint = Label.new()
+	remote_hint.position = Vector2(SIDEBAR_X + 9, 132)
+	remote_hint.size = Vector2(SIDEBAR_W - 18, 36)
+	remote_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	remote_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	remote_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	remote_hint.add_theme_font_size_override("font_size", 9)
+	remote_hint.modulate = Color(1.0, 0.85, 0.4)
+	remote_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	remote_hint.visible = false
+	add_child(remote_hint)
+
+	time_label = Label.new()
+	time_label.position = Vector2(SIDEBAR_X + 9, 330)
+	time_label.size = Vector2(SIDEBAR_W - 18, 14)
+	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	time_label.add_theme_font_size_override("font_size", 9)
+	time_label.modulate = Color(1, 1, 1, 0.65)
+	time_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(time_label)
+
+	# exit gate readout: the exit refuses to open until this reaches zero
+	hostiles_label = Label.new()
+	hostiles_label.position = Vector2(SIDEBAR_X + 9, 298)
+	hostiles_label.size = Vector2(SIDEBAR_W - 18, 14)
+	hostiles_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hostiles_label.add_theme_font_size_override("font_size", 9)
+	hostiles_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hostiles_label)
+
+	# hotbar in the bottom strip, below the PA/notification band; four slots fit before
+	# the dial readout at x=480
+	hotbar = HotbarUI.new()
+	hotbar.position = Vector2(244, 398)
+	add_child(hotbar)
+
 	note_toast = PanelContainer.new()
-	note_toast.position = Vector2(120, 26)
-	note_toast.size = Vector2(400, 46)
-	note_toast.custom_minimum_size = Vector2(400, 46)
+	note_toast.position = Vector2(SIDEBAR_X + 8, 28)
+	note_toast.size = Vector2(SIDEBAR_W - 16, 64)
+	note_toast.custom_minimum_size = Vector2(SIDEBAR_W - 16, 64)
 	note_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var nstyle := StyleBoxFlat.new()
 	nstyle.bg_color = Color(0.08, 0.08, 0.1, 0.92)
@@ -167,16 +279,16 @@ func _ready() -> void:
 	note_toast.add_child(nmargin)
 	note_label = Label.new()
 	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note_label.add_theme_font_size_override("font_size", 10)
+	note_label.add_theme_font_size_override("font_size", 9)
 	nmargin.add_child(note_label)
 	note_toast.visible = false
 	add_child(note_toast)
 
 	# gods' PA subtitle: a thin band over the bottom of the room, fades on its own
 	pa_panel = PanelContainer.new()
-	pa_panel.position = Vector2(60, 264)
-	pa_panel.size = Vector2(520, 34)
-	pa_panel.custom_minimum_size = Vector2(520, 34)
+	pa_panel.position = Vector2(SIDEBAR_X + 8, 28)
+	pa_panel.size = Vector2(SIDEBAR_W - 16, 64)
+	pa_panel.custom_minimum_size = Vector2(SIDEBAR_W - 16, 64)
 	pa_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pstyle := StyleBoxFlat.new()
 	pstyle.bg_color = Color(0.05, 0.04, 0.07, 0.82)
@@ -194,7 +306,7 @@ func _ready() -> void:
 	pa_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pa_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pa_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	pa_label.add_theme_font_size_override("font_size", 10)
+	pa_label.add_theme_font_size_override("font_size", 9)
 	pa_label.modulate = Color(0.88, 0.8, 1.0, 0.95)
 	pmargin.add_child(pa_label)
 	pa_panel.visible = false
@@ -222,6 +334,10 @@ func _ready() -> void:
 	add_child(settings_menu)
 	settings_menu.closed.connect(_on_settings_closed)
 
+	vendor_shop = VendorShop.new()
+	add_child(vendor_shop)
+	vendor_shop.closed.connect(_close_ui)
+
 	dial_wheel = DialWheel.new()
 	add_child(dial_wheel)
 
@@ -231,10 +347,24 @@ func _ready() -> void:
 	GameState.keys_changed.connect(_on_keys)
 	GameState.boss_changed.connect(_on_boss)
 	GameState.note_collected.connect(_on_note)
+	GameState.cinematic_changed.connect(_on_cinematic)
+	GameState.grab_mode_changed.connect(_on_grab_mode)
+	GameState.hardcore_failed.connect(_on_hardcore_failed)
+	GameState.xp_changed.connect(_on_xp)
+	GameState.coins_changed.connect(_on_coins)
+	GameState.vendor_requested.connect(_on_vendor_requested)
+	GameState.room_cleared.connect(_refresh_hostiles)
+	_on_grab_mode(GameState.grab_corners)
 	_on_dial(GameState.dial)
-	_on_stamina(GameState.stamina, GameState.STAMINA_MAX, GameState.stamina_lock)
-	_refresh_hp()
+	_on_stamina(GameState.stamina, GameState.max_stamina(), GameState.stamina_lock)
+	_on_xp(GameState.xp_level, GameState.xp, GameState.xp_next())
+	_on_coins(GameState.coins)
+	_refresh_hostiles()
+	_refresh_hp(false)
 	_show_pa()
+	var notice := GameState.take_notice()
+	if not notice.is_empty():
+		_show_toast(notice)
 
 
 func _show_pa() -> void:
@@ -253,36 +383,106 @@ func _show_pa() -> void:
 	tw.tween_callback(func(): pa_panel.visible = false)
 
 
-func _refresh_hp() -> void:
-	var key_text := "Keys %d" % GameState.keys
-	var bits := ""
-	for k in ["gold", "red", "blue", "green"]:
-		var n := GameState.key_count(k)
-		if n > 0:
-			if bits != "":
-				bits += ", "
-			bits += "%s %d" % [k, n]
-	if bits != "":
-		key_text += " (" + bits + ")"
-	hp_label.text = "HP %d/%d   %s" % [GameState.hp, GameState.hp_max(), key_text]
+func _refresh_hp(animate: bool = true) -> void:
+	health_bar.set_health(GameState.hp, GameState.hp_max(), animate)
+	key_icons.set_counts(GameState.key_counts)
 
 
 func _on_hp(_hp: int, _max_hp: int) -> void:
-	_refresh_hp()
+	_refresh_hp(true)
 
 
 func _on_keys(_n: int) -> void:
-	_refresh_hp()
+	_refresh_hp(false)
 
 
 func _on_dial(v: int) -> void:
-	dial_label.text = "DIAL %d/%d  %s  DMG %d" % [v, GameState.max_dial,
-		GameState.dial_ability(v), GameState.dial_damage(v)]
+	var bonus := GameState.dial_bonus(v)
+	var suffix := " (+%d)" % bonus if bonus > 0 else ""
+	var cost := "ALL" if v == GameState.MAX_DIAL else str(int(GameState.dial_stamina_cost(v)))
+	dial_label.text = "DIAL %d/%d  COST %s\n%s\nDMG %d%s" % [v, GameState.max_dial,
+		cost, GameState.dial_ability(v), GameState.dial_damage(v), suffix]
+	_apply_forbidden_tint()
+
+
+func _on_grab_mode(corners: bool) -> void:
+	grab_label.text = "Q: CORNERS + SIDES  [Ctrl]" if corners else "Q: SIDES ONLY  [Ctrl]"
+	grab_label.modulate = Color(1.0, 0.85, 0.4, 0.85) if not corners else Color(1, 1, 1, 0.5)
+
+
+func _forbidden_tint_alpha() -> float:
+	return 0.075 if GameState.dial == GameState.MAX_DIAL else 0.0
+
+
+func _apply_forbidden_tint() -> void:
+	if GameState.cinematic:
+		return
+	if tint_tween:
+		tint_tween.kill()
+	tint_tween = create_tween()
+	tint_tween.tween_property(forbidden_tint, "color:a", _forbidden_tint_alpha(), 0.25)
+
+
+func _on_hardcore_failed() -> void:
+	if hardcore_overlay != null:
+		return
+	hardcore_overlay = Control.new()
+	hardcore_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	hardcore_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	hardcore_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(hardcore_overlay)
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.035, 0.008, 0.012, 0.84)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hardcore_overlay.add_child(bg)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hardcore_overlay.add_child(center)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	center.add_child(box)
+
+	var title := Label.new()
+	title.text = "HARDCORE"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 38)
+	title.add_theme_color_override("font_color", Color(1.0, 0.24, 0.2))
+	box.add_child(title)
+
+	var over := Label.new()
+	over.text = "RUN OVER"
+	over.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	over.add_theme_font_size_override("font_size", 20)
+	box.add_child(over)
+
+	var info := Label.new()
+	info.text = "Restarting at room 1. Relics, notes and upgrades are lost."
+	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info.add_theme_font_size_override("font_size", 12)
+	info.modulate = Color(1, 1, 1, 0.72)
+	box.add_child(info)
+
+
+func _on_cinematic(active: bool) -> void:
+	if tint_tween:
+		tint_tween.kill()
+	tint_tween = create_tween()
+	# the HUD runs while the world is paused, so this tween must too
+	tint_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if active:
+		tint_tween.tween_property(forbidden_tint, "color:a", 0.36, 0.2)
+		tint_tween.tween_property(forbidden_tint, "color:a", 0.24, 0.55)
+		tint_tween.tween_property(forbidden_tint, "color:a", 0.42, 0.2)
+	else:
+		tint_tween.tween_property(forbidden_tint, "color:a", _forbidden_tint_alpha(), 0.7)
 
 
 func _on_stamina(value: float, max_value: float, lock: float) -> void:
 	var ratio := clampf(value / maxf(max_value, 1.0), 0.0, 1.0)
-	stamina_fill.size = Vector2(104.0 * ratio, 7.0)
+	stamina_fill.size = Vector2(stamina_bg.size.x * ratio, 7.0)
 	if lock > 0.0:
 		stamina_fill.color = Color(1.0, 0.35, 0.25)
 		stamina_label.text = "EXHAUSTED %.1fs" % lock
@@ -293,6 +493,30 @@ func _on_stamina(value: float, max_value: float, lock: float) -> void:
 		stamina_label.modulate = Color(1, 1, 1, 0.8)
 
 
+func _on_xp(level: int, value: int, next_value: int) -> void:
+	xp_label.text = "LV %d   XP %d/%d" % [level, value, next_value]
+	xp_label.modulate = Color(0.78, 0.88, 1.0, 0.95)
+	xp_fill.size = Vector2(xp_bg.size.x * clampf(float(value) / float(maxi(next_value, 1)),
+		0.0, 1.0), 6.0)
+
+
+func _on_coins(value: int) -> void:
+	coins_label.text = "COINS %d" % value
+
+
+func _refresh_hostiles() -> void:
+	var alive := GameState.enemies_remaining()
+	if alive > 0:
+		hostiles_label.text = "HOSTILES %d  (exit sealed)" % alive
+		hostiles_label.modulate = Color(1.0, 0.48, 0.4, 0.95)
+	else:
+		hostiles_label.text = "ROOM CLEAR  (exit open)"
+		hostiles_label.modulate = Color(0.5, 0.95, 0.55, 0.95)
+	if _last_hostiles > 0 and alive == 0:
+		_show_toast("Room clear - all enemies defeated. Exit unlocked.")
+	_last_hostiles = alive
+
+
 func _on_boss(hp: int, max_hp: int, boss_name: String) -> void:
 	boss_box.visible = max_hp > 0
 	boss_label.text = boss_name
@@ -301,7 +525,11 @@ func _on_boss(hp: int, max_hp: int, boss_name: String) -> void:
 
 
 func _on_note(text: String) -> void:
-	note_label.text = "Lore note: " + text
+	_show_toast("Lore note: " + text)
+
+
+func _show_toast(text: String) -> void:
+	note_label.text = text
 	note_toast.visible = true
 	note_toast.modulate.a = 1.0
 	if note_tween:
@@ -322,16 +550,30 @@ func _process(delta: float) -> void:
 	GameState.total_time += delta
 	time_label.text = "R %.1f  T %.1f" % [room_time, GameState.total_time]
 
-	var aiming := Input.is_action_pressed("remote_aim") and GameState.has_remote
+	_hostile_timer -= delta
+	if _hostile_timer <= 0.0:
+		_hostile_timer = 0.25
+		_refresh_hostiles()
+
+	var aiming := GameState.has_remote and (GameState.remote_aim_active
+		or Input.is_action_pressed("remote_aim"))
 	remote_hint.visible = aiming
 	if aiming:
 		if GameState.remote_ready():
-			remote_hint.text = "REMOTE: press a direction"
+			remote_hint.text = "REMOTE (T): press a direction" if GameState.remote_aim_active \
+				else "REMOTE: press a direction"
 		else:
 			remote_hint.text = "REMOTE: %.1fs" % GameState.remote_cd
 
 
 func _input(event: InputEvent) -> void:
+	if GameState.cinematic:
+		return
+	if vendor_shop.visible:
+		if event.is_action_pressed("pause") or event.is_action_pressed("inventory"):
+			vendor_shop.close()
+			get_viewport().set_input_as_handled()
+		return
 	if dial_wheel.visible:
 		if event.is_action_released("power_wheel"):
 			_close_power_wheel()
@@ -390,6 +632,10 @@ func _input(event: InputEvent) -> void:
 		hotbar.select(2)
 		GameState.use_bandage()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("hotbar_4"):
+		hotbar.select(3)
+		GameState.toggle_torch()
+		get_viewport().set_input_as_handled()
 
 
 func _can_open_ui() -> bool:
@@ -404,6 +650,7 @@ func _can_open_ui() -> bool:
 func _open_power_wheel() -> void:
 	if GameState.power_wheel_open:
 		return
+	GameState.remote_aim_active = false
 	GameState.power_wheel_open = true
 	Engine.time_scale = GameState.GAME_SPEED * 0.25
 	remote_hint.visible = false
@@ -427,9 +674,27 @@ func _exit_tree() -> void:
 		Engine.time_scale = GameState.GAME_SPEED
 
 
+func _on_vendor_requested(_vendor) -> void:
+	_open_vendor()
+
+
+func _open_vendor() -> void:
+	if not _can_open_ui():
+		return
+	GameState.remote_aim_active = false
+	_ui_paused = true
+	get_tree().paused = true
+	settings_menu.close(true)
+	journal.close(true)
+	pause_menu.close()
+	inventory.close(true)
+	vendor_shop.open()
+
+
 func _open_pause() -> void:
 	if not _can_open_ui():
 		return
+	GameState.remote_aim_active = false
 	_ui_paused = true
 	get_tree().paused = true
 	settings_menu.close(true)
@@ -441,6 +706,7 @@ func _open_pause() -> void:
 func _open_inventory() -> void:
 	if not _can_open_ui():
 		return
+	GameState.remote_aim_active = false
 	_ui_paused = true
 	get_tree().paused = true
 	settings_menu.close(true)
@@ -452,6 +718,7 @@ func _open_inventory() -> void:
 func _open_journal(from_pause: bool) -> void:
 	if not _can_open_ui():
 		return
+	GameState.remote_aim_active = false
 	_ui_paused = true
 	journal_from_pause = from_pause
 	get_tree().paused = true
@@ -471,6 +738,7 @@ func _on_journal_closed() -> void:
 func _open_settings() -> void:
 	if not _can_open_ui():
 		return
+	GameState.remote_aim_active = false
 	_ui_paused = true
 	get_tree().paused = true
 	pause_menu.close()
@@ -489,6 +757,7 @@ func _close_ui() -> void:
 	pause_menu.close()
 	inventory.close(true)
 	journal.close(true)
+	vendor_shop.close(true)
 	if _ui_paused:
 		_ui_paused = false
 		get_tree().paused = false

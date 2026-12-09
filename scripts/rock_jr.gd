@@ -10,10 +10,13 @@ var flying := false
 var pickup_lock := 0.0
 var damage := 1
 var t := 0.0
+var floating := false               # landed in water: acts as a one-tile bridge
+var bridge_tile := Vector2i(-999, -999)
 
 
 func _ready() -> void:
 	z_index = 2
+	add_to_group("rock_jr")
 
 
 func launch(direction: Vector2, thrown: bool, lock: float) -> void:
@@ -33,6 +36,11 @@ func _process(delta: float) -> void:
 	if flying:
 		life -= delta
 		var to := global_position + dir * speed * delta
+		if GameState.is_water(GameState.tile_of(to)):
+			# The pebble hits the surface, floats, and becomes a one-tile bridge.
+			global_position = GameState.snap(to)
+			_land(true)
+			return
 		var q := PhysicsRayQueryParameters2D.create(global_position, to, 1 | 4)
 		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
 			_land()
@@ -47,6 +55,10 @@ func _process(delta: float) -> void:
 			return
 		global_position = to
 	else:
+		if floating:
+			# Stay in the water as a bridge rather than being vacuumed back up.
+			queue_redraw()
+			return
 		if pickup_lock <= 0.0:
 			var p = get_tree().get_first_node_in_group("player")
 			if p != null and p.global_position.distance_to(global_position) < 20.0:
@@ -57,17 +69,32 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _land() -> void:
+func _land(in_water: bool = false) -> void:
 	flying = false
 	dir = Vector2.ZERO
 	pickup_lock = maxf(pickup_lock, 0.35)
+	floating = in_water
+	if in_water:
+		bridge_tile = GameState.tile_of(global_position)
+		GameState.set_water_bridge(bridge_tile, true)
+		GameState.popup("Rock Jr. floats - bridge formed", global_position + Vector2(0, -18))
 	queue_redraw()
+
+
+func _exit_tree() -> void:
+	if floating:
+		GameState.set_water_bridge(bridge_tile, false)
 
 
 func _draw() -> void:
 	var alpha := 1.0
-	if pickup_lock > 0.0 and int(pickup_lock * 8.0) % 2 == 0:
+	if pickup_lock > 0.0 and not floating and int(pickup_lock * 8.0) % 2 == 0:
 		alpha = 0.35
+	if floating:
+		var ring := 12.0 + sin(t * 4.0) * 1.5
+		draw_circle(Vector2.ZERO, ring + 4.0, Color(0.4, 0.72, 1.0, 0.10))
+		draw_arc(Vector2.ZERO, ring, 0.0, TAU, 24, Color(0.6, 0.88, 1.0, 0.55), 1.5)
+		draw_arc(Vector2.ZERO, ring + 4.0, 0.0, TAU, 24, Color(0.6, 0.88, 1.0, 0.3), 1.0)
 	var rock := PackedVector2Array([
 		Vector2(-7, 3), Vector2(-5, -5), Vector2(2, -8),
 		Vector2(8, -2), Vector2(7, 5), Vector2(0, 8),

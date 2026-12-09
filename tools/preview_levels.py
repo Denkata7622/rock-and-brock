@@ -23,6 +23,7 @@ MARK = {
     "door": "D",
     "lever": "V",
     "enemy": "e",
+    "elite": "E",
     "bishop": "b",
     "turret": "t",
     "chest": "c",
@@ -34,6 +35,9 @@ MARK = {
     "decor": "d",
     "hidden_door": "H",
     "secret_cover": "s",
+    "plate": "p",
+    "water": "~",
+    "vendor": "$",
 }
 
 

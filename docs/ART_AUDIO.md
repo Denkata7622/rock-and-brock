@@ -19,7 +19,8 @@ procedural placeholder drawings. See `assets/art/README.md` for exact file names
 
 - `scripts/item_slot.gd`, `key_pickup.gd`, `lore_note.gd`, and `collectible.gd` look for
   `assets/art/items/<id>.png`.
-- `decor.gd` looks for `assets/art/decor/<kind>.png`.
+- `decor.gd` looks for `assets/art/decor/<kind>.png`. Wall-mounted decor rotates the
+  whole node, so author wall pieces with their top edge as the wall attachment point.
 - If a file is missing, the original procedural drawing is used.
 
 ### Sprites and scenes
@@ -44,17 +45,20 @@ To use your own character art, assign textures in the scenes above. The project 
 
 ### UI
 
-- HUD: `scripts/hud.gd`
+- HUD: `scripts/hud.gd` (health bar in `health_bar.gd`, key ring in `key_icons.gd`,
+  shared icon drawing in `ui_icons.gd`)
 - Settings: `scripts/settings_menu.gd`
 - Inventory: `scripts/inventory_ui.gd` + `scripts/item_slot.gd`
+- Carried torch: `scripts/carried_torch.gd` (light pool in `scripts/darkness.gd`)
 - Journal: `scripts/journal_ui.gd`
 - Pause: `scripts/pause_menu.gd`
 - Rotary dial: `scripts/dial_view.gd`
 - Power wheel: `scripts/dial_wheel.gd`
 
 The UI is built in code to keep it easy to tweak from one place. Colours are inline
-`Color(...)` values. The game viewport is 640 × 360 at 1280 × 720 by default; the Settings
-menu can change resolution/fullscreen.
+`Color(...)` values. The game viewport is 800 × 450, with the 640 × 352 room in the
+top-left and the HUD in the sidebar/bottom strip; the default window is 1600 × 900.
+The Settings menu can change resolution/fullscreen.
 
 ## Music
 

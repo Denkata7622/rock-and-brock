@@ -12,11 +12,22 @@ signal note_collected(text: String)
 signal items_changed
 signal collectibles_changed(n: int)
 signal secrets_changed(n: int)
+signal cinematic_changed(active: bool)
+signal grab_mode_changed(corners: bool)
+signal torch_changed(lit: bool)
+signal hardcore_failed
+signal xp_changed(level: int, xp: int, xp_next: int)
+signal coins_changed(coins: int)
+signal vendor_requested(vendor)
+signal room_cleared
 
 const GAME_SPEED := 0.85   # 1.0 = original speed. Scales EVERYTHING: player, enemies, bolts, timers
 const TILE := 32
 const GRID := Rect2i(0, 0, 40, 22)   # tiles searched by enemy pathfinding
 const BASE_HP := 3
+# No single enemy hit may take more than one of the player's HP cells; the 3-4 HP
+# health bar cannot carry 2- or 3-damage spikes.
+const MAX_PLAYER_HIT := 1
 const MIN_DIAL := 1
 const MAX_DIAL := 11
 const KEY_COLORS := {
@@ -25,11 +36,40 @@ const KEY_COLORS := {
 	"blue": Color(0.35, 0.65, 1.0),
 	"green": Color(0.35, 1.0, 0.5),
 }
+# Enemy loot. Every definition is both a world pickup and a backpack item the smuggler
+# will buy. Sell value is what the vendor pays; it is deliberately lower than buy prices.
+const LOOT_ITEMS := {
+	"scrap": {"name": "Scrap Metal", "value": 4, "color": Color(0.66, 0.68, 0.74),
+		"desc": "Bent bars and rusted fittings. The smuggler buys these."},
+	"bone_charm": {"name": "Bone Charm", "value": 10, "color": Color(0.88, 0.83, 0.68),
+		"desc": "A prisoner's charm. Worth a few coins."},
+	"relic_shard": {"name": "Relic Shard", "value": 18, "color": Color(0.55, 0.85, 1.0),
+		"desc": "A splinter of something holy. The smuggler pays well."},
+	"bandage": {"name": "Bandage", "value": 6, "color": Color(0.9, 0.85, 0.74),
+		"desc": "Heals 1 HP."},
+	"flask": {"name": "Stamina Flask", "value": 8, "color": Color(0.45, 0.95, 0.45),
+		"desc": "Restores 50 stamina."},
+}
+# XP levels: kills give XP, and every level up raises max stamina for the rest of the run.
+const XP_BASE := 10
+const XP_GROWTH := 8
+const LEVEL_STAMINA_BONUS := 2.0
 const BloodScript := preload("res://scripts/blood.gd")
 const RockJrScript := preload("res://scripts/rock_jr.gd")
 const REMOTE_COOLDOWN := 10.0
-const STAMINA_MAX := 100.0
-const STAMINA_COST := [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0, 24.0, 30.0, 100.0]
+# A lit torch makes enemies and tracking turrets notice you from much farther away.
+const TORCH_SIGHT_MULT := 1.8
+# Every few relics permanently raises max HP. Capped so late runs stay tense.
+const RELICS_PER_HP := 3
+const RELIC_HP_CAP := 3
+const STAMINA_START := 20.0
+const STAMINA_CAP := 100.0
+# Max stamina grows by room. Early rooms are deliberately tight; later rooms fund the
+# higher dials. Keep this list the same length as `levels`.
+const STAMINA_BY_LEVEL := [
+	20.0, 25.0, 30.0, 35.0, 45.0, 55.0, 65.0, 72.0, 80.0, 88.0, 94.0, 100.0,
+]
+const STAMINA_COST := [0.0, 3.0, 30.0, 40.0, 30.0, 40.0, 30.0, 40.0, 70.0, 100.0, 100.0]
 const KICK_STAMINA_COST := 18.0
 const STAMINA_REGEN := 16.0
 const STAMINA_REGEN_DELAY := 0.9
@@ -39,26 +79,27 @@ const END_SCENE := "res://scenes/end_screen.tscn"
 const SAVE_PATH := "user://save.cfg"
 const SAVE_VERSION := 1
 
-# Boulder damage per dial. High dials hit MUCH harder: dial 11 is 23x dial 1, while
-# remaining just short of the boss's 24 HP so it is strong but never an instant kill.
-const DIAL_DAMAGE := [1, 2, 3, 5, 7, 9, 12, 15, 18, 21, 23]
+# Boulder damage per dial. Odd numbers are the clean technique, even numbers are the
+# same technique with bonus damage. Dial 11 is the forbidden strike: 50 damage.
+const DIAL_DAMAGE := [1, 3, 5, 8, 12, 16, 20, 25, 30, 40, 50]
+const DIAL_BONUS_DAMAGE := [0, 2, 0, 3, 0, 4, 0, 5, 0, 10, 0]
 
 # What each dial setting does to a push. The HUD and the power wheel both read these,
 # so the player can see what they are paying stamina for.
-const DIAL_ABILITY := ["PUSH", "PUSH", "SLIDE", "SLIDE", "SMASH", "SMASH",
-	"RICOCHET", "RICOCHET", "SHOCK", "SHOCK", "BREAK"]
+const DIAL_ABILITY := ["PUSH", "PUSH+", "SLIDE", "SLIDE+", "RICOCHET", "RICOCHET+",
+	"IMPACT", "IMPACT+", "BONE BREAKER", "BONE BREAKER+", "FORBIDDEN"]
 const DIAL_ABILITY_NOTE := [
-	"one tile per push, no stamina",
-	"one tile per push, no stamina",
+	"one tile per push",
+	"one tile per push, bonus damage",
 	"slides until it hits something",
-	"slides until it hits something",
-	"slides, smashes cracked walls",
-	"slides, smashes cracked walls",
-	"ricochets off one wall, twice",
-	"ricochets off one wall, twice",
-	"shockwave when it stops, flips levers",
-	"shockwave when it stops, flips levers",
-	"unstoppable: doors and levers too",
+	"slides, bonus damage",
+	"bounces off walls, up to twice",
+	"bounces off walls, bonus damage",
+	"hurls the boulder in an arc; impact shockwave",
+	"hurls the boulder; stronger impact shockwave",
+	"slides; breaks bones: 20% slow for 3s",
+	"slides; breaks bones, bonus damage",
+	"all stamina + 5s exhausted; 50 damage; time-stop slide",
 ]
 
 # Add your rooms here, in play order.
@@ -78,7 +119,10 @@ var levels: Array[String] = [
 ]
 
 var dial := 1
-var stamina := STAMINA_MAX
+var next_dial := -1          # chosen dial carried into the next room/restart
+var pending_notice := ""     # HUD reads this once it is ready (dial lowered, etc.)
+var stamina := STAMINA_START
+var stamina_max := STAMINA_START
 var stamina_lock := 0.0
 var stamina_idle := STAMINA_REGEN_DELAY
 var max_dial := 11
@@ -95,14 +139,27 @@ var collectible_ids := {}
 var secrets: Array[Dictionary] = []        # {id, name}
 var secret_ids := {}
 var item_counts := {"bandage": 1, "flask": 0}
+var coins := 0
+var xp_level := 1
+var xp := 0
+var vendor_purchases := {}  # one-time shop items, e.g. the permanent max-HP heart
+var smuggler_known := false # after meeting him, loot can be sold from the backpack anywhere
 var has_remote := true
+var has_torch := true      # permanent equipment: the hand torch, lit with 4
+var torch_lit := true
 var rock_jr_ready := true
 var remote_cd := 0.0
+var remote_aim_active := false   # T toggles this; right-click aims while held
 var opened_chests := {}    # run-wide: chests whose reward must not repeat
 var step_time := 0.1       # duration of the player's current step; the boulder syncs to it
 var tile_owner := {}       # Vector2i -> enemy / boulder standing in OR moving into that tile
 var room_tiles := Vector2i(20, 11)   # set by camera_rig; one screen-sized room in tiles
+var water_tiles := {}       # Vector2i -> true; registered by water.gd each room
+var water_bridges := {}     # Vector2i -> true; a floating Rock Jr. makes one tile crossable
 var power_wheel_open := false
+var cinematic := false               # true while dial 11's time-stop plays
+var grab_corners := true             # Ctrl toggles Q between 8-way and side-only grabbing
+var room_cleared_reported := false   # one "room clear" toast per room
 
 
 func _ready() -> void:
@@ -114,6 +171,7 @@ func _ready() -> void:
 	_add_action("move_down", [KEY_S, KEY_DOWN])
 	_add_action("restart", [KEY_R])
 	_add_action("grab", [KEY_Q])
+	_add_action("toggle_grab", [KEY_CTRL])
 	_add_action("kick", [KEY_E, KEY_SHIFT])
 	_add_action("pause", [KEY_ESCAPE])
 	_add_action("inventory", [KEY_TAB, KEY_I])
@@ -121,7 +179,9 @@ func _ready() -> void:
 	_add_action("hotbar_1", [KEY_1])
 	_add_action("hotbar_2", [KEY_2])
 	_add_action("hotbar_3", [KEY_3])
+	_add_action("hotbar_4", [KEY_4])
 	_add_action("power_wheel", [KEY_F])
+	_add_action("remote_aim_toggle", [KEY_T])
 	_add_action("remote_aim", [])
 	_remove_key_from_action("remote_aim", KEY_F)
 	_add_mouse_action("remote_aim", MOUSE_BUTTON_RIGHT)
@@ -138,14 +198,14 @@ func _update_stamina(delta: float) -> void:
 		stamina_lock = maxf(stamina_lock - delta, 0.0)
 		if stamina_lock <= 0.0:
 			stamina_idle = STAMINA_REGEN_DELAY
-		stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
+		stamina_changed.emit(stamina, stamina_max, stamina_lock)
 		return
 	stamina_idle += delta
 	if stamina_idle >= STAMINA_REGEN_DELAY:
 		var before := stamina
-		stamina = minf(STAMINA_MAX, stamina + STAMINA_REGEN * Settings.stamina_regen_mult() * delta)
+		stamina = minf(stamina_max, stamina + STAMINA_REGEN * Settings.stamina_regen_mult() * delta)
 		if not is_equal_approx(before, stamina):
-			stamina_changed.emit(stamina, STAMINA_MAX, 0.0)
+			stamina_changed.emit(stamina, stamina_max, 0.0)
 
 
 func _remove_key_from_action(action_name: String, key: int) -> void:
@@ -208,6 +268,31 @@ func release_all(who) -> void:
 	for t in tile_owner.keys():
 		if tile_owner[t] == who:
 			tile_owner.erase(t)
+
+
+# ---------- water ----------
+
+func register_water(tile: Vector2i) -> void:
+	water_tiles[tile] = true
+
+
+func unregister_water(tile: Vector2i) -> void:
+	water_tiles.erase(tile)
+
+
+func is_water(tile: Vector2i) -> bool:
+	return water_tiles.has(tile)
+
+
+func set_water_bridge(tile: Vector2i, enabled: bool) -> void:
+	if enabled:
+		water_bridges[tile] = true
+	else:
+		water_bridges.erase(tile)
+
+
+func is_water_bridge(tile: Vector2i) -> bool:
+	return water_bridges.has(tile)
 
 
 func snap(p: Vector2) -> Vector2:
@@ -274,11 +359,28 @@ func spawn_blood(pos: Vector2, count: int = 12, speed: float = 80.0,
 # ---------- dial / stamina ----------
 
 func setup_room(start_dial: int, room_max_dial: int) -> void:
-	dial = clampi(start_dial, MIN_DIAL, MAX_DIAL)
 	max_dial = clampi(room_max_dial, MIN_DIAL, MAX_DIAL)
-	stamina = STAMINA_MAX
+	var requested := start_dial
+	if next_dial >= MIN_DIAL:
+		requested = next_dial                  # carry the player's chosen strength forward
+	next_dial = -1
+	dial = clampi(requested, MIN_DIAL, max_dial)
+	pending_notice = ""
+	if requested > max_dial:
+		pending_notice = "Power dial %d is not available in this room - lowered to %d." % [
+			requested, dial]
+	var previous_max := stamina_max
+	stamina_max = max_stamina_for_level(level_index)
+	if stamina_max > previous_max + 0.5:
+		var stamina_msg := "Stamina capacity increased to %d." % int(stamina_max)
+		pending_notice = stamina_msg if pending_notice.is_empty() \
+			else pending_notice + "\n" + stamina_msg
+	stamina = stamina_max
 	stamina_lock = 0.0
 	stamina_idle = STAMINA_REGEN_DELAY
+	cinematic = false
+	remote_aim_active = false
+	room_cleared_reported = false
 	hp = hp_max()
 	keys = 0
 	key_counts.clear()
@@ -286,10 +388,22 @@ func setup_room(start_dial: int, room_max_dial: int) -> void:
 		rock_jr_ready = true     # recovered between rooms; no soft-lock
 	hp_changed.emit(hp, hp_max())
 	keys_changed.emit(keys)
+	torch_changed.emit(torch_lit)
 	boss_changed.emit(0, 0, "")
 	dial_changed.emit(dial)
-	stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
+	stamina_changed.emit(stamina, stamina_max, stamina_lock)
 	save_run()     # every room start is a save point
+
+
+func max_stamina_for_level(index: int) -> float:
+	var base := STAMINA_CAP
+	if not STAMINA_BY_LEVEL.is_empty():
+		base = STAMINA_BY_LEVEL[clampi(index, 0, STAMINA_BY_LEVEL.size() - 1)]
+	return base + float(maxi(xp_level - 1, 0)) * LEVEL_STAMINA_BONUS
+
+
+func max_stamina() -> float:
+	return stamina_max
 
 
 func set_dial(value: int) -> void:
@@ -319,6 +433,38 @@ func dial_ability_note(value: int = -1) -> String:
 	return DIAL_ABILITY_NOTE[d - 1]
 
 
+func dial_bonus(value: int = -1) -> int:
+	var d := dial if value < 0 else clampi(value, MIN_DIAL, MAX_DIAL)
+	return DIAL_BONUS_DAMAGE[d - 1]
+
+
+func begin_cinematic() -> void:
+	if cinematic:
+		return
+	cinematic = true
+	cinematic_changed.emit(true)
+
+
+func end_cinematic() -> void:
+	if not cinematic:
+		return
+	cinematic = false
+	cinematic_changed.emit(false)
+
+
+func toggle_grab_mode() -> void:
+	grab_corners = not grab_corners
+	grab_mode_changed.emit(grab_corners)
+	popup("Q GRAB: CORNERS + SIDES" if grab_corners else "Q GRAB: SIDES ONLY",
+		_player_pos() + Vector2(0, -10))
+
+
+func take_notice() -> String:
+	var text := pending_notice
+	pending_notice = ""
+	return text
+
+
 func can_afford_dial() -> bool:
 	return can_afford_value(dial)
 
@@ -339,13 +485,13 @@ func spend_dial_stamina() -> bool:
 		stamina = 0.0
 		stamina_lock = STAMINA_LOCK_TIME
 		stamina_idle = 0.0
-		stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
+		stamina_changed.emit(stamina, stamina_max, stamina_lock)
 		return true
 	var cost := dial_stamina_cost()
 	if cost > 0.0:
 		stamina = maxf(0.0, stamina - cost)
 		stamina_idle = 0.0
-		stamina_changed.emit(stamina, STAMINA_MAX, 0.0)
+		stamina_changed.emit(stamina, stamina_max, 0.0)
 	return true
 
 
@@ -358,19 +504,154 @@ func spend_kick_stamina() -> bool:
 		return false
 	stamina = maxf(0.0, stamina - KICK_STAMINA_COST)
 	stamina_idle = 0.0
-	stamina_changed.emit(stamina, STAMINA_MAX, 0.0)
+	stamina_changed.emit(stamina, stamina_max, 0.0)
 	return true
 
 
 func add_stamina(n: float) -> void:
-	stamina = minf(STAMINA_MAX, stamina + n)
-	stamina_changed.emit(stamina, STAMINA_MAX, stamina_lock)
+	stamina = minf(stamina_max, stamina + n)
+	stamina_changed.emit(stamina, stamina_max, stamina_lock)
+
+
+# ---------- xp / levels ----------
+
+func xp_next() -> int:
+	return XP_BASE + maxi(xp_level - 1, 0) * XP_GROWTH
+
+
+func xp_ratio() -> float:
+	return clampf(float(xp) / float(maxi(xp_next(), 1)), 0.0, 1.0)
+
+
+func add_xp(amount: int) -> void:
+	if amount <= 0:
+		return
+	xp += amount
+	var gained := 0
+	while xp >= xp_next():
+		var need := xp_next()
+		xp -= need
+		xp_level += 1
+		gained += 1
+		_apply_level_reward()
+	xp_changed.emit(xp_level, xp, xp_next())
+	if gained > 0:
+		var extra := " and +1 max HP" if gained > 0 and xp_level % 2 == 0 else ""
+		popup("LEVEL %d! +%d max stamina%s" % [xp_level, gained * int(LEVEL_STAMINA_BONUS), extra],
+			_player_pos() + Vector2(0, -26))
+
+
+func _apply_level_reward() -> void:
+	stamina_max += LEVEL_STAMINA_BONUS
+	stamina = minf(stamina_max, stamina + 15.0)
+	stamina_changed.emit(stamina, stamina_max, stamina_lock)
+	# Every second level also hardens the operator: a permanent max-HP cell.
+	if xp_level % 2 == 0:
+		add_max_hp(1)
+
+
+# ---------- coins / vendor trading ----------
+
+func add_coins(n: int) -> void:
+	if n == 0:
+		return
+	coins = maxi(coins + n, 0)
+	coins_changed.emit(coins)
+
+
+func spend_coins(n: int) -> bool:
+	if n <= 0 or coins < n:
+		return false
+	coins -= n
+	coins_changed.emit(coins)
+	return true
+
+
+func loot_item_name(item_id: String) -> String:
+	var def: Dictionary = LOOT_ITEMS.get(item_id, {})
+	return str(def.get("name", item_id.capitalize()))
+
+
+func loot_item_value(item_id: String) -> int:
+	var def: Dictionary = LOOT_ITEMS.get(item_id, {})
+	return int(def.get("value", 0))
+
+
+func loot_item_description(item_id: String) -> String:
+	var def: Dictionary = LOOT_ITEMS.get(item_id, {})
+	return str(def.get("desc", ""))
+
+
+func sell_item(item_id: String, n: int = 1) -> bool:
+	var have := item_count(item_id)
+	var amount := clampi(n, 1, have)
+	if have <= 0 or amount <= 0:
+		return false
+	var value := loot_item_value(item_id)
+	if value <= 0:
+		return false
+	item_counts[item_id] = have - amount
+	if int(item_counts[item_id]) <= 0:
+		item_counts.erase(item_id)
+	add_coins(value * amount)
+	items_changed.emit()
+	return true
+
+
+func vendor_has_bought(purchase_id: String) -> bool:
+	return vendor_purchases.has(purchase_id)
+
+
+func mark_vendor_purchase(purchase_id: String) -> void:
+	vendor_purchases[purchase_id] = true
+	save_run()
+
+
+func request_vendor(vendor) -> void:
+	if not smuggler_known:
+		smuggler_known = true
+		save_run()
+	vendor_requested.emit(vendor)
+
+
+# ---------- room clear gating ----------
+
+func enemies_remaining() -> int:
+	var n := 0
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if is_instance_valid(e) and not e.is_queued_for_deletion() and bool(e.get("alive")):
+			n += 1
+	return n
+
+
+func notify_enemy_killed() -> void:
+	if room_cleared_reported:
+		return
+	if enemies_remaining() == 0:
+		room_cleared_reported = true
+		room_cleared.emit()
+		popup("ROOM CLEAR - the exit is open", _player_pos() + Vector2(0, -28))
 
 
 # ---------- player health, keys, chests ----------
 
 func hp_max() -> int:
-	return maxi(1, BASE_HP + Settings.player_hp_bonus() + hp_bonus)
+	return maxi(1, BASE_HP + Settings.player_hp_bonus() + hp_bonus + relic_hp_bonus())
+
+
+func relic_hp_bonus() -> int:
+	return mini(collectibles.size() / RELICS_PER_HP, RELIC_HP_CAP)
+
+
+# How many more relics until the next permanent +1 max HP.
+func relics_until_blessing() -> int:
+	if relic_hp_bonus() >= RELIC_HP_CAP:
+		return 0
+	return RELICS_PER_HP - (collectibles.size() % RELICS_PER_HP)
+
+
+func torch_sight_mult() -> float:
+	return TORCH_SIGHT_MULT if has_torch and torch_lit else 1.0
 
 
 func on_difficulty_changed() -> void:
@@ -379,7 +660,7 @@ func on_difficulty_changed() -> void:
 
 
 func damage_player(n: int) -> void:
-	hp = maxi(hp - n, 0)
+	hp = maxi(hp - clampi(n, 0, MAX_PLAYER_HIT), 0)
 	hp_changed.emit(hp, hp_max())
 
 
@@ -451,8 +732,14 @@ func collect_collectible(item_id: String, label: String) -> bool:
 	if collectible_ids.has(item_id):
 		return false
 	collectible_ids[item_id] = true
+	var old_max := hp_max()
 	collectibles.append({"id": item_id, "label": label})
 	collectibles_changed.emit(collectibles.size())
+	var gained := hp_max() - old_max
+	if gained > 0:
+		hp = mini(hp + gained, hp_max())
+		hp_changed.emit(hp, hp_max())
+		popup("Relic blessing: +%d max HP" % gained, _player_pos() + Vector2(0, -24))
 	return true
 
 
@@ -488,6 +775,8 @@ func item_count(item_id: String) -> int:
 			return 1 if has_remote else 0
 		"rock_jr":
 			return 1 if rock_jr_ready else 0
+		"torch":
+			return 1 if has_torch else 0
 		_:
 			return int(item_counts.get(item_id, 0))
 
@@ -495,6 +784,19 @@ func item_count(item_id: String) -> int:
 func add_item(item_id: String, n: int = 1) -> void:
 	item_counts[item_id] = int(item_counts.get(item_id, 0)) + n
 	items_changed.emit()
+
+
+func consume_item(item_id: String, n: int = 1) -> bool:
+	var have := item_count(item_id)
+	if have < n or n <= 0:
+		return false
+	var left := have - n
+	if left <= 0:
+		item_counts.erase(item_id)
+	else:
+		item_counts[item_id] = left
+	items_changed.emit()
+	return true
 
 
 func use_bandage() -> bool:
@@ -585,6 +887,25 @@ func recover_rock_jr() -> void:
 	items_changed.emit()
 
 
+func toggle_torch() -> bool:
+	if not has_torch:
+		return false
+	torch_lit = not torch_lit
+	torch_changed.emit(torch_lit)
+	items_changed.emit()
+	popup("TORCH LIT - light draws eyes" if torch_lit else "TORCH OUT",
+		_player_pos() + Vector2(0, -24))
+	return true
+
+
+func set_torch_lit(value: bool) -> void:
+	if not has_torch or torch_lit == value:
+		return
+	torch_lit = value
+	torch_changed.emit(torch_lit)
+	items_changed.emit()
+
+
 func _player_pos() -> Vector2:
 	var p = get_tree().get_first_node_in_group("player")
 	return p.global_position if p != null else Vector2.ZERO
@@ -600,7 +921,14 @@ func sync_level(path: String) -> void:
 
 
 func restart_room() -> void:
+	next_dial = dial
 	get_tree().reload_current_scene.call_deferred()
+
+
+func restart_hardcore_run() -> void:
+	# Hardcore death is a full wipe: no room carry-over, no run save.
+	clear_save()
+	start_game()
 
 
 func start_game() -> void:
@@ -610,17 +938,36 @@ func start_game() -> void:
 	opened_chests.clear()
 	clear_journal()
 	item_counts = {"bandage": 1, "flask": 0}
+	coins = 0
+	xp_level = 1
+	xp = 0
+	vendor_purchases.clear()
+	smuggler_known = false
 	has_remote = true
+	has_torch = true
+	torch_lit = true
 	rock_jr_ready = true
 	remote_cd = 0.0
-	stamina = STAMINA_MAX
+	remote_aim_active = false
+	stamina_max = max_stamina_for_level(0)
+	stamina = stamina_max
 	stamina_lock = 0.0
+	dial = MIN_DIAL
+	next_dial = -1
+	pending_notice = ""
 	power_wheel_open = false
+	cinematic = false
 	Engine.time_scale = GAME_SPEED
 	get_tree().change_scene_to_file.call_deferred(levels[0])
 
 
-func next_level() -> void:
+func next_level() -> bool:
+	var remaining := enemies_remaining()
+	if remaining > 0:
+		popup("The exit is sealed - %d enem%s left" % [remaining, "y" if remaining == 1 else "ies"],
+			_player_pos() + Vector2(0, -20))
+		return false
+	next_dial = dial
 	level_index += 1
 	if level_index >= levels.size():
 		clear_save()
@@ -628,6 +975,7 @@ func next_level() -> void:
 	else:
 		save_run()
 		get_tree().change_scene_to_file.call_deferred(levels[level_index])
+	return true
 
 
 func go_menu() -> void:
@@ -670,7 +1018,15 @@ func save_run() -> void:
 	cf.set_value("run", "collectibles", collectibles)
 	cf.set_value("run", "secrets", secrets)
 	cf.set_value("run", "items", item_counts)
+	cf.set_value("run", "coins", coins)
+	cf.set_value("run", "xp_level", xp_level)
+	cf.set_value("run", "xp", xp)
+	cf.set_value("run", "vendor_purchases", vendor_purchases)
+	cf.set_value("run", "smuggler_known", smuggler_known)
 	cf.set_value("run", "has_remote", has_remote)
+	cf.set_value("run", "has_torch", has_torch)
+	cf.set_value("run", "torch_lit", torch_lit)
+	cf.set_value("run", "dial", dial)
 	cf.set_value("run", "opened_chests", opened_chests)
 	var err := cf.save(SAVE_PATH)
 	if err != OK:
@@ -709,18 +1065,35 @@ func load_run() -> bool:
 	if stored_items is Dictionary:
 		for key in stored_items.keys():
 			item_counts[str(key)] = int(stored_items[key])
+	coins = maxi(0, int(cf.get_value("run", "coins", 0)))
+	xp_level = maxi(1, int(cf.get_value("run", "xp_level", 1)))
+	xp = maxi(0, int(cf.get_value("run", "xp", 0)))
+	vendor_purchases = {}
+	var purchases = cf.get_value("run", "vendor_purchases", {})
+	if purchases is Dictionary:
+		vendor_purchases = purchases.duplicate()
+	smuggler_known = bool(cf.get_value("run", "smuggler_known", false))
 	has_remote = bool(cf.get_value("run", "has_remote", true))
+	has_torch = bool(cf.get_value("run", "has_torch", true))
+	torch_lit = bool(cf.get_value("run", "torch_lit", true))
 	opened_chests = {}
 	var chests = cf.get_value("run", "opened_chests", {})
 	if chests is Dictionary:
 		opened_chests = chests.duplicate()
 	rock_jr_ready = true
 	remote_cd = 0.0
-	stamina = STAMINA_MAX
+	remote_aim_active = false
+	stamina_max = max_stamina_for_level(level_index)
+	stamina = stamina_max
 	stamina_lock = 0.0
 	stamina_idle = STAMINA_REGEN_DELAY
 	dial = MIN_DIAL
+	next_dial = int(cf.get_value("run", "dial", -1))
+	if next_dial < MIN_DIAL:
+		next_dial = -1          # older saves fall back to the level's start_dial
+	pending_notice = ""
 	power_wheel_open = false
+	cinematic = false
 	Engine.time_scale = GAME_SPEED
 	notes_changed.emit(notes.size())
 	collectibles_changed.emit(collectibles.size())

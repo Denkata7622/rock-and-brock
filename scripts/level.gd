@@ -13,6 +13,8 @@ extends Node2D
 func _enter_tree() -> void:
 	# drop stale tile claims from the previous room before the new occupants claim theirs
 	GameState.tile_owner.clear()
+	GameState.water_tiles.clear()
+	GameState.water_bridges.clear()
 
 
 func _ready() -> void:
@@ -22,6 +24,10 @@ func _ready() -> void:
 		var floor_node = preload("res://scripts/floor.gd").new()
 		floor_node.name = "Floor"
 		add_child(floor_node)
+	# walls sit between the floor and the wall-mounted decor (-1), behind actors (0)
+	var walls := get_node_or_null("Walls")
+	if walls is CanvasItem:
+		walls.z_index = -2
 	var hud := preload("res://scripts/hud.gd").new()
 	hud.room_title = room_title
 	hud.pa_speaker = pa_speaker

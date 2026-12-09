@@ -7,9 +7,10 @@ extends StaticBody2D
 #   MAX_HP   +amount max hp for the rest of the run (can only be taken once)
 #   BANDAGE  +amount bandages (heal 1 hp each)
 #   FLASK    +amount stamina flasks (restore stamina)
+#   CACHE    secret-room payout: 2 bandages + 1 flask + 40 stamina. One-time per run.
 # Hide chests behind breakable walls, doors and enemies to reward exploring.
 
-enum Loot { STAMINA, HEAL, KEY, MAX_HP, BANDAGE, FLASK }
+enum Loot { STAMINA, HEAL, KEY, MAX_HP, BANDAGE, FLASK, CACHE }
 
 @export var loot: Loot = Loot.STAMINA
 @export var amount := 2
@@ -20,7 +21,7 @@ var opened := false
 func _ready() -> void:
 	add_to_group("chest")
 	global_position = GameState.snap(global_position)
-	if loot == Loot.MAX_HP and GameState.opened_chests.has(_id()):
+	if (loot == Loot.MAX_HP or loot == Loot.CACHE) and GameState.opened_chests.has(_id()):
 		opened = true
 		_show_open()
 
@@ -49,6 +50,7 @@ func open() -> void:
 		Loot.MAX_HP:
 			GameState.add_max_hp(amount)
 			GameState.opened_chests[_id()] = true
+			GameState.save_run()
 			_popup("+%d max hp" % amount)
 		Loot.BANDAGE:
 			GameState.add_item("bandage", amount)
@@ -56,6 +58,13 @@ func open() -> void:
 		Loot.FLASK:
 			GameState.add_item("flask", amount)
 			_popup("+%d stamina flask" % amount)
+		Loot.CACHE:
+			GameState.add_item("bandage", 2)
+			GameState.add_item("flask", 1)
+			GameState.add_stamina(40.0)
+			GameState.opened_chests[_id()] = true
+			GameState.save_run()
+			_popup("Secret cache: +2 bandage, +1 flask")
 
 
 func _show_open() -> void:

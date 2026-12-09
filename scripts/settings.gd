@@ -2,13 +2,13 @@ extends Node
 # Global settings. Saved to user://settings.cfg and applied before the menu appears.
 
 const CONFIG_PATH := "user://settings.cfg"
-const DEFAULT_RESOLUTION := Vector2i(1280, 720)
+const DEFAULT_RESOLUTION := Vector2i(1600, 900)   # exactly 2x the 800x450 game viewport
 const RESOLUTIONS := [
-	Vector2i(1024, 576),
-	Vector2i(1280, 720),
 	Vector2i(1600, 900),
 	Vector2i(1920, 1080),
 	Vector2i(2560, 1440),
+	Vector2i(1280, 720),
+	Vector2i(1024, 576),
 ]
 # Rebindable controls. Each action keeps a list of keys: index 0 is the primary key the
 # Controls menu edits, the rest are fixed secondaries (arrows, Shift) so a bad binding can
@@ -28,6 +28,7 @@ const DEFAULT_BINDINGS := {
 	"hotbar_1": [KEY_1],
 	"hotbar_2": [KEY_2],
 	"hotbar_3": [KEY_3],
+	"hotbar_4": [KEY_4],
 }
 const BINDABLE_ACTIONS := [
 	["move_up", "Move up"],
@@ -44,6 +45,7 @@ const BINDABLE_ACTIONS := [
 	["hotbar_1", "Hotbar 1 (remote)"],
 	["hotbar_2", "Hotbar 2 (Rock Jr.)"],
 	["hotbar_3", "Hotbar 3 (bandage)"],
+	["hotbar_4", "Hotbar 4 (torch)"],
 ]
 const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 const DIFFICULTY_DESCRIPTIONS := [
@@ -59,6 +61,7 @@ var volume := 0.8
 var shake_scale := 1.0
 var difficulty := 1
 var lighting := true          # cinematic darkness overlay; turn off for a flat, readable map
+var hardcore := false         # dying wipes the run and restarts from room 1
 var bindings := {}
 
 
@@ -83,6 +86,7 @@ func load_settings() -> void:
 	shake_scale = clampf(float(cf.get_value("gameplay", "shake", 1.0)), 0.0, 1.5)
 	difficulty = clampi(int(cf.get_value("gameplay", "difficulty", 1)), 0, 2)
 	lighting = bool(cf.get_value("gameplay", "lighting", true))
+	hardcore = bool(cf.get_value("gameplay", "hardcore", false))
 	for action in DEFAULT_BINDINGS.keys():
 		var saved = cf.get_value("controls", action, [])
 		if not (saved is Array) or saved.is_empty():
@@ -109,6 +113,7 @@ func save_settings() -> void:
 	cf.set_value("gameplay", "shake", shake_scale)
 	cf.set_value("gameplay", "difficulty", difficulty)
 	cf.set_value("gameplay", "lighting", lighting)
+	cf.set_value("gameplay", "hardcore", hardcore)
 	for action in bindings.keys():
 		cf.set_value("controls", action, bindings[action])
 	cf.save(CONFIG_PATH)
@@ -236,6 +241,11 @@ func set_lighting(enabled: bool) -> void:
 	save_settings()
 
 
+func set_hardcore(enabled: bool) -> void:
+	hardcore = enabled
+	save_settings()
+
+
 func set_difficulty(index: int) -> void:
 	difficulty = clampi(index, 0, 2)
 	save_settings()
@@ -338,6 +348,7 @@ func reset_defaults() -> void:
 	shake_scale = 1.0
 	difficulty = 1
 	lighting = true
+	hardcore = false
 	bindings = DEFAULT_BINDINGS.duplicate(true)
 	apply_display()
 	apply_audio()

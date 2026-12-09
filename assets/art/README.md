@@ -25,10 +25,12 @@ Put these in `items/` at **32×32**:
 ```
 key_gold.png  key_red.png  key_blue.png  key_green.png
 note.png      collectible.png
-remote.png    rock_jr.png   bandage.png   flask.png
+remote.png    rock_jr.png   bandage.png   flask.png   torch.png
+scrap.png     bone_charm.png  relic_shard.png
 ```
 
-They are used by the hotbar, inventory, key pickups, notes, and relic pickups.
+They are used by the hotbar, inventory, key pickups, notes, relic pickups and enemy loot
+drops.
 
 ## Decor
 

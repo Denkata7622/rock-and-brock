@@ -11,6 +11,7 @@ var difficulty_option: OptionButton
 var difficulty_desc: Label
 var vsync_check: CheckButton
 var lighting_check: CheckButton
+var hardcore_check: CheckButton
 var volume_slider: HSlider
 var volume_value: Label
 var shake_slider: HSlider
@@ -114,6 +115,17 @@ func _ready() -> void:
 	lighting_check.text = "On"
 	lighting_check.toggled.connect(func(on: bool): Settings.set_lighting(on))
 	box.add_child(_row("Mood lighting", lighting_check))
+
+	hardcore_check = CheckButton.new()
+	hardcore_check.text = "Off"
+	hardcore_check.toggled.connect(func(on: bool): Settings.set_hardcore(on))
+	box.add_child(_row("Hardcore mode", hardcore_check))
+	var hardcore_hint := Label.new()
+	hardcore_hint.text = "Dying wipes the run and restarts at room 1."
+	hardcore_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hardcore_hint.modulate = Color(1, 0.62, 0.55, 0.8)
+	hardcore_hint.add_theme_font_size_override("font_size", 10)
+	box.add_child(hardcore_hint)
 
 	volume_slider = HSlider.new()
 	volume_slider.min_value = 0.0
@@ -227,6 +239,8 @@ func _sync() -> void:
 	vsync_check.text = "On" if Settings.vsync else "Off"
 	lighting_check.set_pressed_no_signal(Settings.lighting)
 	lighting_check.text = "On" if Settings.lighting else "Off"
+	hardcore_check.set_pressed_no_signal(Settings.hardcore)
+	hardcore_check.text = "On" if Settings.hardcore else "Off"
 	volume_slider.set_value_no_signal(Settings.volume)
 	volume_value.text = "%d%%" % roundi(Settings.volume * 100.0)
 	shake_slider.set_value_no_signal(Settings.shake_scale)

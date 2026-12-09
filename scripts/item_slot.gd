@@ -11,6 +11,7 @@ var selected := false
 var cooldown_ratio := 0.0
 var cooldown_text := ""
 var hotkey := ""
+var item_lit := true   # used by the carried torch icon
 
 
 func _ready() -> void:
@@ -34,12 +35,20 @@ func set_cooldown(ratio: float, text: String = "") -> void:
 	queue_redraw()
 
 
+func set_lit(value: bool) -> void:
+	if item_lit == value:
+		return
+	item_lit = value
+	queue_redraw()
+
+
 func clear_item() -> void:
 	kind = ""
 	item_id = ""
 	count = 0
 	note_text = ""
 	selected = false
+	item_lit = true
 	queue_redraw()
 
 
@@ -65,17 +74,14 @@ func _draw() -> void:
 	var art_id := item_id if kind == "key" else kind
 	if kind == "key":
 		art_id = "key_" + item_id
+	elif kind == "loot":
+		art_id = item_id
 	var tex := Art.item_texture(art_id)
 	if tex != null:
 		draw_texture_rect(tex, Rect2(center - Vector2(13, 13), Vector2(26, 26)), false)
 	elif kind == "key":
 		var col: Color = GameState.KEY_COLORS.get(item_id, Color(1.0, 0.85, 0.3))
-		var dark := col.darkened(0.55)
-		draw_rect(Rect2(center + Vector2(-11, -10), Vector2(10, 10)), col)
-		draw_rect(Rect2(center + Vector2(-8, -7), Vector2(4, 4)), dark)
-		draw_rect(Rect2(center + Vector2(0, -6), Vector2(13, 3)), col)
-		draw_rect(Rect2(center + Vector2(7, -3), Vector2(3, 6)), col)
-		draw_rect(Rect2(center + Vector2(11, -3), Vector2(2, 4)), col)
+		UIIcons.draw_key(self, center, col)
 	elif kind == "note":
 		draw_rect(Rect2(center + Vector2(-9, -11), Vector2(18, 22)), Color(0.9, 0.86, 0.72))
 		draw_rect(Rect2(center + Vector2(-9, -11), Vector2(18, 22)), Color(0.45, 0.38, 0.25), false, 1.0)
@@ -106,6 +112,10 @@ func _draw() -> void:
 			center + Vector2(6, 10), center + Vector2(-6, 10),
 		]), Color(0.35, 0.55, 0.35))
 		draw_rect(Rect2(center + Vector2(-6, 2), Vector2(12, 7)), Color(0.45, 0.95, 0.45))
+	elif kind == "torch":
+		UIIcons.draw_torch(self, center, item_lit)
+	elif kind == "loot":
+		UIIcons.draw_loot(self, center, item_id)
 
 	if hotkey != "":
 		draw_string(ThemeDB.fallback_font, Vector2(3, 11), hotkey,
