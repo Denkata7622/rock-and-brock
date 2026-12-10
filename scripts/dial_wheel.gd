@@ -7,6 +7,7 @@ const START_ANGLE := 135.0
 const END_ANGLE := 405.0
 
 var selected := 1
+var keyboard_mode := false   # arrows picked the dial; ignore the mouse until it moves
 
 
 func _ready() -> void:
@@ -19,6 +20,7 @@ func _ready() -> void:
 
 func open() -> void:
 	selected = clampi(GameState.dial, 1, GameState.max_dial)
+	keyboard_mode = false
 	visible = true
 	queue_redraw()
 
@@ -36,6 +38,9 @@ func commit() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
+	if keyboard_mode:
+		queue_redraw()
+		return
 	var center := size / 2.0
 	var mouse := get_local_mouse_position()
 	var offset := mouse - center
@@ -51,17 +56,23 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	var changed := false
-	if event.is_action_pressed("move_left") or event.is_action_pressed("move_down"):
-		selected -= 1
-		changed = true
-	elif event.is_action_pressed("move_right") or event.is_action_pressed("move_up"):
-		selected += 1
-		changed = true
-	if changed:
-		selected = clampi(selected, 1, GameState.max_dial)
-		get_viewport().set_input_as_handled()
-		queue_redraw()
+	if event is InputEventMouseMotion:
+		keyboard_mode = false
+	var step := 0
+	if event.is_action_pressed("move_up"):
+		step = 5
+	elif event.is_action_pressed("move_down"):
+		step = -5
+	elif event.is_action_pressed("move_right"):
+		step = 1
+	elif event.is_action_pressed("move_left"):
+		step = -1
+	if step == 0:
+		return
+	keyboard_mode = true
+	selected = clampi(selected + step, 1, GameState.max_dial)
+	get_viewport().set_input_as_handled()
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -133,6 +144,6 @@ func _draw() -> void:
 		draw_string(font, center + Vector2(-160, 124),
 			"Grab (Q) drags the rock for free at any dial  |  Ctrl changes Q reach",
 			HORIZONTAL_ALIGNMENT_CENTER, 340, 9, Color(0.72, 0.72, 0.8))
-	draw_string(font, center + Vector2(-140, -radius - 8),
-		"Move / arrow keys or hover  |  release F to lock in",
-		HORIZONTAL_ALIGNMENT_CENTER, 280, 10, Color(0.8, 0.8, 0.86))
+	draw_string(font, center + Vector2(-190, -radius - 8),
+		"UP/DOWN \u00b15  \u00b7  LEFT/RIGHT \u00b11  \u00b7  hover or release F to lock in",
+		HORIZONTAL_ALIGNMENT_CENTER, 380, 10, Color(0.8, 0.8, 0.86))

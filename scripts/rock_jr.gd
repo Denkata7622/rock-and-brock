@@ -12,6 +12,7 @@ var damage := 1
 var t := 0.0
 var floating := false               # landed in water: acts as a one-tile bridge
 var bridge_tile := Vector2i(-999, -999)
+var _stood_on := false              # the player has walked onto the floating bridge
 
 
 func _ready() -> void:
@@ -55,18 +56,34 @@ func _process(delta: float) -> void:
 			return
 		global_position = to
 	else:
+		var p = get_tree().get_first_node_in_group("player")
 		if floating:
-			# Stay in the water as a bridge rather than being vacuumed back up.
+			# FLOAT: stays put as a bridge. Walk over it, then step off - or use the C wheel near
+			# it - to call him back. The bridge tile is cleared on recovery.
+			if p != null and p.global_position.distance_to(global_position) < GameState.TILE * 0.5:
+				_stood_on = true
+			elif _stood_on and p != null \
+					and p.global_position.distance_to(global_position) > GameState.TILE * 0.9:
+				recover("Rock Jr. hops back to your hand")
+				return
 			queue_redraw()
 			return
 		if pickup_lock <= 0.0:
-			var p = get_tree().get_first_node_in_group("player")
 			if p != null and p.global_position.distance_to(global_position) < 20.0:
-				GameState.recover_rock_jr()
-				GameState.popup("Rock Jr. recovered", global_position + Vector2(0, -16))
-				queue_free()
+				recover("Rock Jr. recovered")
 				return
 	queue_redraw()
+
+
+# Picks the pebble (and its bridge, if any) back up. Safe to call from anywhere.
+func recover(message: String = "") -> void:
+	if floating:
+		GameState.set_water_bridge(bridge_tile, false)
+		floating = false
+	GameState.recover_rock_jr()
+	if message != "":
+		GameState.popup(message, global_position + Vector2(0, -16))
+	queue_free()
 
 
 func _land(in_water: bool = false) -> void:

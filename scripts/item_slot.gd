@@ -1,5 +1,6 @@
 extends Control
-# One Minecraft-style inventory slot. Draws a key or a lore note.
+# One Minecraft-style inventory slot. Draws a key, loot, an accessory, a relic or a note.
+# Equipment slots also carry an `equip_key` (necklace / ring1 / ring2) and a placeholder.
 
 signal pressed(slot)
 
@@ -12,6 +13,10 @@ var cooldown_ratio := 0.0
 var cooldown_text := ""
 var hotkey := ""
 var item_lit := true   # used by the carried torch icon
+var locked := false    # wheel sector: needs a click / Enter before it fires
+var equip_key := ""    # "necklace" / "ring1" / "ring2" on character slots
+var placeholder := ""  # dim caption for an empty equipment slot
+var inventory = null   # inventory_ui.gd, used for drag-and-drop between slots
 
 
 func _ready() -> void:
@@ -42,6 +47,13 @@ func set_lit(value: bool) -> void:
 	queue_redraw()
 
 
+func set_locked(value: bool) -> void:
+	if locked == value:
+		return
+	locked = value
+	queue_redraw()
+
+
 func clear_item() -> void:
 	kind = ""
 	item_id = ""
@@ -49,6 +61,10 @@ func clear_item() -> void:
 	note_text = ""
 	selected = false
 	item_lit = true
+	locked = false
+	cooldown_ratio = 0.0
+	cooldown_text = ""
+	placeholder = ""
 	queue_redraw()
 
 
@@ -63,14 +79,52 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+# ---------- drag and drop ----------
+
+func _get_drag_data(_at_position: Vector2) -> Variant:
+	if kind.is_empty() or inventory == null:
+		return null
+	var preview = duplicate()
+	preview.size = size
+	preview.custom_minimum_size = size
+	preview.modulate = Color(1, 1, 1, 0.85)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_drag_preview(preview)
+	return {"source": self}
+
+
+func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+	if inventory == null or not (data is Dictionary) or not data.has("source"):
+		return false
+	return inventory.can_drop_item(data["source"], self)
+
+
+func _drop_data(at_position: Vector2, data: Variant) -> void:
+	if not _can_drop_data(at_position, data):
+		return
+	inventory.drop_item(data["source"], self)
+
+
 func _draw() -> void:
 	var rect := Rect2(Vector2.ZERO, size)
 	draw_rect(rect, Color(0.11, 0.11, 0.13, 0.96))
-	draw_rect(rect, Color(0.38, 0.38, 0.44), false, 1.0)
+	if equip_key != "":
+		# character equipment slot: warmer frame so it reads as a worn slot
+		draw_rect(rect, Color(0.52, 0.42, 0.26, 0.65), false, 1.0)
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(0.3, 0.24, 0.16, 0.5), false, 1.0)
+	else:
+		draw_rect(rect, Color(0.38, 0.38, 0.44), false, 1.0)
 	if selected:
 		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(1.0, 0.82, 0.25), false, 2.0)
+	if locked:
+		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)),
+			Color(1.0, 0.58, 0.24, 0.9), false, 1.0)
+		_draw_lock(Vector2(size.x - 8.0, 9.0), Color(1.0, 0.68, 0.32))
 
 	var center := size / 2.0
+	if kind.is_empty() and placeholder != "":
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 3), placeholder,
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, 8, Color(1, 1, 1, 0.3))
 	var art_id := item_id if kind == "key" else kind
 	if kind == "key":
 		art_id = "key_" + item_id
@@ -114,6 +168,35 @@ func _draw() -> void:
 		draw_rect(Rect2(center + Vector2(-6, 2), Vector2(12, 7)), Color(0.45, 0.95, 0.45))
 	elif kind == "torch":
 		UIIcons.draw_torch(self, center, item_lit)
+	elif kind == "accessory":
+		var tex_acc := Art.item_texture("accessory_" + item_id)
+		if tex_acc != null:
+			draw_texture_rect(tex_acc, Rect2(center - Vector2(13, 13), Vector2(26, 26)), false)
+		else:
+			UIIcons.draw_accessory(self, center, item_id)
+	elif kind == "relic":
+		var rdef: Dictionary = GameState.relic_def(item_id)
+		var rc := Color(rdef.get("color", Color(0.9, 0.72, 0.25)))
+		draw_circle(center, 13.0, Color(rc, 0.14))
+		var gem := PackedVector2Array([
+			center + Vector2(0, -10), center + Vector2(8, -1),
+			center + Vector2(1, 10), center + Vector2(-8, 2),
+		])
+		draw_colored_polygon(gem, rc)
+		draw_polyline(PackedVector2Array([gem[0], gem[1], gem[2], gem[3], gem[0]]),
+			rc.darkened(0.45), 1.0)
+		draw_line(center + Vector2(-3, 0), center + Vector2(3, 0), Color(1, 1, 1, 0.5), 1.0)
+	elif kind == "relic_locked":
+		# an undiscovered relic: a dark diamond with a question mark
+		var shard := PackedVector2Array([
+			center + Vector2(0, -10), center + Vector2(7, 0),
+			center + Vector2(0, 10), center + Vector2(-7, 0),
+		])
+		draw_colored_polygon(shard, Color(0.16, 0.16, 0.2, 0.92))
+		draw_polyline(PackedVector2Array([shard[0], shard[1], shard[2], shard[3], shard[0]]),
+			Color(0.34, 0.34, 0.4), 1.0)
+		draw_string(ThemeDB.fallback_font, Vector2(0, center.y + 4), "?",
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color(1, 1, 1, 0.34))
 	elif kind == "loot":
 		UIIcons.draw_loot(self, center, item_id)
 
@@ -132,3 +215,9 @@ func _draw() -> void:
 		var font := ThemeDB.fallback_font
 		draw_string(font, Vector2(size.x - 17, size.y - 4), str(count),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1))
+
+
+func _draw_lock(p: Vector2, col: Color) -> void:
+	draw_rect(Rect2(p + Vector2(-4, 0), Vector2(8, 6)), col)
+	draw_arc(p + Vector2(0, 0), 3.0, PI, TAU, 8, col, 1.1)
+	draw_rect(Rect2(p + Vector2(-1, 2), Vector2(2, 2)), Color(0.08, 0.06, 0.05))

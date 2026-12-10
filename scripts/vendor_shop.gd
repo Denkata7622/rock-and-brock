@@ -8,19 +8,17 @@ signal closed
 
 const STOCK := [
 	{"id": "bandage", "name": "Bandage", "price": 8,
-		"desc": "Heals 1 HP. Press 3 in a fight."},
+		"desc": "Heals 1 HP. Assign it to the C wheel."},
 	{"id": "flask", "name": "Stamina Flask", "price": 12,
 		"desc": "Restores 50 stamina."},
-	{"id": "key_gold", "name": "Gold Key", "price": 18,
-		"desc": "Opens a gold-locked door."},
-	{"id": "key_red", "name": "Red Key", "price": 22,
-		"desc": "Opens a red-locked door."},
-	{"id": "key_blue", "name": "Blue Key", "price": 22,
-		"desc": "Opens a blue-locked door."},
-	{"id": "key_green", "name": "Green Key", "price": 26,
-		"desc": "Opens a green-locked door."},
-	{"id": "stone_heart", "name": "Stone Heart", "price": 55,
-		"desc": "Permanent +1 max HP for this run. One only.", "one_time": true},
+	{"id": "key_bone", "name": "Bone Key", "price": 25,
+		"desc": "Opens a bone-sealed hidden door. Lasts for the whole run."},
+	{"id": "key_silver", "name": "Silver Key", "price": 35,
+		"desc": "Opens a silver-sealed hidden door. Lasts for the whole run."},
+	{"id": "key_ember", "name": "Ember Key", "price": 45,
+		"desc": "Opens an ember-sealed hidden door. Lasts for the whole run."},
+	{"id": "ring_miser", "name": "Ring of the Miser", "price": 70,
+		"desc": "+50% coins from enemy drops. Wears on a ring slot.", "one_time": true},
 ]
 const BARTER := [
 	{"give": "scrap", "give_n": 2, "get": "bandage", "get_n": 1},
@@ -38,6 +36,8 @@ var status_label: Label
 var list: VBoxContainer
 var close_button: Button
 var tab_buttons: Array = []
+var subtitle_label: Label
+var vendor_title: Label
 
 
 func _ready() -> void:
@@ -83,9 +83,11 @@ func _ready() -> void:
 	root.add_child(title_row)
 	var title := Label.new()
 	title.text = "SMUGGLER'S DEN"
+	title.name = "VendorTitle"
 	title.add_theme_font_size_override("font_size", 21)
 	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.5))
 	title_row.add_child(title)
+	vendor_title = title
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(spacer)
@@ -104,6 +106,7 @@ func _ready() -> void:
 	subtitle.add_theme_font_size_override("font_size", 10)
 	subtitle.modulate = Color(1, 1, 1, 0.55)
 	root.add_child(subtitle)
+	subtitle_label = subtitle
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
@@ -134,7 +137,7 @@ func _ready() -> void:
 	root.add_child(status_label)
 
 	var hint := Label.new()
-	hint.text = "Esc to leave  |  Sell here or from your backpack  |  Barter needs no coins"
+	hint.text = "Esc to leave  |  Keys open hidden doors  |  Sell here or from your backpack"
 	hint.add_theme_font_size_override("font_size", 9)
 	hint.modulate = Color(1, 1, 1, 0.5)
 	root.add_child(hint)
@@ -143,6 +146,10 @@ func _ready() -> void:
 func open() -> void:
 	visible = true
 	status_label.text = ""
+	if vendor_title != null:
+		vendor_title.text = GameState.current_vendor_name.to_upper()
+	if subtitle_label != null:
+		subtitle_label.text = "\"%s pays for scrap, bone charms and silence.\"" % GameState.current_vendor_name
 	_set_mode(MODE_BUY)
 	close_button.grab_focus()
 
@@ -236,16 +243,14 @@ func _buy(item: Dictionary) -> void:
 		status_label.text = "Not enough coins (%d c)." % price
 		return
 	match id:
-		"key_gold":
-			GameState.add_key("gold")
-		"key_red":
-			GameState.add_key("red")
-		"key_blue":
-			GameState.add_key("blue")
-		"key_green":
-			GameState.add_key("green")
-		"stone_heart":
-			GameState.add_max_hp(1)
+		"key_bone":
+			GameState.add_key("bone")
+		"key_silver":
+			GameState.add_key("silver")
+		"key_ember":
+			GameState.add_key("ember")
+		"ring_miser":
+			GameState.add_accessory("ring_miser")
 			GameState.mark_vendor_purchase(_purchase_id(item))
 		_:
 			GameState.add_item(id, 1)

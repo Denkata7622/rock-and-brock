@@ -21,14 +21,12 @@ const DEFAULT_BINDINGS := {
 	"grab": [KEY_Q],
 	"kick": [KEY_E, KEY_SHIFT],
 	"power_wheel": [KEY_F],
-	"restart": [KEY_R],
+	"restart": [KEY_X],
+	"rotate": [KEY_R],
 	"inventory": [KEY_TAB],
 	"journal": [KEY_L],
 	"pause": [KEY_ESCAPE],
-	"hotbar_1": [KEY_1],
-	"hotbar_2": [KEY_2],
-	"hotbar_3": [KEY_3],
-	"hotbar_4": [KEY_4],
+	"item_wheel": [KEY_C],
 }
 const BINDABLE_ACTIONS := [
 	["move_up", "Move up"],
@@ -38,18 +36,16 @@ const BINDABLE_ACTIONS := [
 	["grab", "Grab / drag rock"],
 	["kick", "Power kick"],
 	["power_wheel", "Power dial"],
+	["item_wheel", "Item wheel (hotbar)"],
 	["restart", "Restart room"],
+	["rotate", "Rotate rock around you"],
 	["inventory", "Inventory"],
 	["journal", "Journal"],
 	["pause", "Pause"],
-	["hotbar_1", "Hotbar 1 (remote)"],
-	["hotbar_2", "Hotbar 2 (Rock Jr.)"],
-	["hotbar_3", "Hotbar 3 (bandage)"],
-	["hotbar_4", "Hotbar 4 (torch)"],
 ]
 const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
 const DIFFICULTY_DESCRIPTIONS := [
-	"More HP; slower enemies; faster stamina recovery.",
+	"Slower enemies; faster stamina recovery, but the same 3-7 HP.",
 	"The intended baseline.",
 	"Tougher, faster enemies; shorter windups; slower stamina recovery.",
 ]
@@ -87,6 +83,7 @@ func load_settings() -> void:
 	difficulty = clampi(int(cf.get_value("gameplay", "difficulty", 1)), 0, 2)
 	lighting = bool(cf.get_value("gameplay", "lighting", true))
 	hardcore = bool(cf.get_value("gameplay", "hardcore", false))
+	var has_rotate_binding := cf.has_section_key("controls", "rotate")
 	for action in DEFAULT_BINDINGS.keys():
 		var saved = cf.get_value("controls", action, [])
 		if not (saved is Array) or saved.is_empty():
@@ -97,10 +94,14 @@ func load_settings() -> void:
 				keys.append(k)
 		if keys.is_empty():
 			continue
-		# keep the fixed secondaries (arrows / Shift) after the player's primary key
+		# Keep the fixed secondaries (arrows / Shift) after the player's primary key.
 		for extra in DEFAULT_BINDINGS[action].slice(1):
 			if not keys.has(extra):
 				keys.append(extra)
+		# Migration from the old control scheme: R used to restart the room. When this
+		# settings file predates the rotate action, move restart to X so R can rotate.
+		if action == "restart" and not has_rotate_binding and int(keys[0]) == KEY_R:
+			keys[0] = KEY_X
 		bindings[action] = keys
 
 
@@ -263,7 +264,9 @@ func difficulty_description() -> String:
 
 
 func player_hp_bonus() -> int:
-	return 1 if difficulty == 0 else 0
+	# HP is a fixed 3-cell base plus 4 relic cells (7 max). Easy mode pays off with
+	# slower enemies and faster stamina instead of an extra cell.
+	return 0
 
 
 func enemy_hp_mult() -> float:

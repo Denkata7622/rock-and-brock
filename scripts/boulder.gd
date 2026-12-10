@@ -17,12 +17,18 @@ extends CharacterBody2D
 #                     and the boulder slides until it hits something
 # KICK (Shift/E): fixed 2-tile burst, 3 damage, ignores dial; costs 18 stamina.
 # The player can kick from a side or a corner tip, so diagonal kicks are possible.
+# A kick also smashes cracked/breakable walls, which keeps masonry rooms solvable even
+# if the player enters with a low dial.
 #
 # GRAB (hold Q) is the free option: dragging and pulling always move the rock one tile,
 # always cost nothing, and always behave like dial 1, whatever the dial is set to.
 # Holding Q also catches the rock MID-SLIDE (including ricochets): the slide is cancelled
 # and it settles on the nearest tile so it can be dragged normally.
 # Ctrl toggles Q between corners + sides (8-way) and sides only (4-way).
+#
+# ROTATE (R) is a free quarter-turn around the player. It only ever runs while the player
+# stands on a whole tile, always orbits that tile, and keeps the rock on a slot the player
+# can actually grab. If neither side is free the rock stays put.
 #
 # The boulder CLAIMS the tile it stands on and the tile it moves into (GameState.tile_owner),
 # so enemies can't walk through it and it always hits what it runs into.
@@ -48,6 +54,9 @@ var moving := false
 var grabbed := false
 var interrupted := false
 var active_tween: Tween
+var _last_tile := Vector2i(-999, -999)
+var _last_dir := Vector2.ZERO
+var _move_to_tile := Vector2i(-999, -999)   # tile the current drag/pull/slide is entering
 
 
 func _ready() -> void:
@@ -95,11 +104,47 @@ func release_grab() -> void:
 
 
 func _settle_interrupt() -> void:
-	global_position = GameState.snap(global_position)
+	# Catching a sliding rock should not leave it nose-to-nose with the player (or,
+	# worse, rounded onto the player's own tile). If the slide was closing on the
+	# player, settle one tile back along the slide so the rock lands in the hands
+	# from behind instead of stopping in front of them.
+	var settle_tile := GameState.tile_of(global_position)
+	var p = get_tree().get_first_node_in_group("player")
+	if p != null:
+		var p_now: Vector2i = GameState.tile_of(p.global_position)
+		var p_next: Vector2i = GameState.tile_of(p.step_target) if p.moving else p_now
+		var ahead := _player_ahead(settle_tile, p_now) or _player_ahead(settle_tile, p_next)
+		if settle_tile == p_now or settle_tile == p_next or ahead:
+			var back := _last_tile
+			if back.x < -100:
+				back = GameState.tile_of(global_position - _last_dir * GameState.TILE)
+			if back != p_now and back != p_next and not _tile_solid(back) \
+					and GameState.occupant_at(back, self) == null:
+				settle_tile = back
+			elif settle_tile == p_now or settle_tile == p_next:
+				# last resort: pick any free neighbour that is not a player tile
+				for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+					var t: Vector2i = GameState.tile_of(global_position + d * GameState.TILE)
+					if t != p_now and t != p_next and not _tile_solid(t) \
+							and GameState.occupant_at(t, self) == null:
+						settle_tile = t
+						break
+	global_position = _tile_center(settle_tile)
 	GameState.release_all(self)
-	GameState.claim_tile(GameState.tile_of(global_position), self)
+	GameState.claim_tile(settle_tile, self)
 	moving = false
 	interrupted = false
+
+
+func _player_ahead(rock_tile: Vector2i, player_tile: Vector2i) -> bool:
+	# True when the player is the next tile in the direction the rock is travelling.
+	var dir := _last_dir
+	if dir == Vector2.ZERO:
+		dir = Vector2(rock_tile - _last_tile)
+	if dir == Vector2.ZERO:
+		return false
+	var step: Vector2i = Vector2i(dir.round())
+	return rock_tile + step == player_tile
 
 
 # Waits for one slide step while polling for a mid-slide Q grab. Returns false if the
@@ -117,7 +162,7 @@ func _await_step(tw: Tween) -> bool:
 
 
 func _dmg(d: int) -> int:
-	return GameState.dial_damage(d)
+	return maxi(1, roundi(float(GameState.dial_damage(d)) * GameState.damage_mult()))
 
 
 func _is_bone_breaker(d: int) -> bool:
@@ -149,6 +194,12 @@ func push(dir: Vector2) -> bool:
 		_throw(dir, dmg, target_tile)
 		return will_move
 
+	# A low dial cannot crack masonry. Point the player at the kick instead of leaving
+	# them pushing a wall that will never move.
+	if d < 5 and GameState.node_at("breakable", global_position + dir * GameState.TILE) != null:
+		GameState.popup("Cracked wall - power kick (Shift/E) or dial 5+",
+			global_position + dir * GameState.TILE)
+		return false
 	if not _can_enter(dir, d >= 5, false, dmg):
 		if _hit_enemy(dir, dmg, _is_bone_breaker(d)):
 			GameState.spend_dial_stamina()
@@ -159,15 +210,22 @@ func push(dir: Vector2) -> bool:
 	return true
 
 
-# Called by the player on Shift/E. Fixed-strength burst: always 2 tiles, 3 damage,
-# and it does not trigger the dial's slide/ricochet/shockwave abilities.
+# Called by the player on Shift/E. Fixed-strength burst: always 2 tiles, base 3 damage
+# plus any relic/ring kick bonus, and it does not trigger the dial's slide/ricochet.
+# A power kick also cracks breakable walls, so a room that needs masonry broken can never
+# soft-lock a player who arrived with a low dial.
 func kick(dir: Vector2) -> bool:
 	if moving or not GameState.can_afford_kick():
 		return false
-	if not _can_enter(dir, false, false, KICK_DAMAGE):
-		return _hit_enemy(dir, KICK_DAMAGE)
+	var dmg := _kick_damage()
+	if not _can_enter(dir, true, false, dmg):
+		return _hit_enemy(dir, dmg)
 	_kick_slide(dir)
 	return true
+
+
+func _kick_damage() -> int:
+	return KICK_DAMAGE + GameState.kick_damage_bonus()
 
 
 func _kick_slide(dir: Vector2) -> void:
@@ -177,11 +235,14 @@ func _kick_slide(dir: Vector2) -> void:
 		if interrupted:
 			_settle_interrupt()
 			return
-		if not _can_enter(dir, false, false, KICK_DAMAGE):
-			_hit_enemy(dir, KICK_DAMAGE)
+		if not _can_enter(dir, true, false, _kick_damage()):
+			_hit_enemy(dir, _kick_damage())
 			break
-		_apply_entry(dir, false, false, KICK_DAMAGE)
+		_apply_entry(dir, true, false, _kick_damage())
 		var from_tile := GameState.tile_of(global_position)
+		_last_tile = from_tile
+		_last_dir = dir
+		_move_to_tile = from_tile + Vector2i(dir)
 		GameState.claim_tile(from_tile + Vector2i(dir), self)
 		var tw := create_tween()
 		tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, SLIDE_TIME)
@@ -210,10 +271,14 @@ func drag(dir: Vector2) -> bool:
 	_apply_entry(dir, false, false, 1)   # crush only what a single tile can kill
 	var from_tile := GameState.tile_of(global_position)
 	GameState.claim_tile(from_tile + Vector2i(dir), self)
+	_last_tile = from_tile
+	_last_dir = dir
+	_move_to_tile = from_tile + Vector2i(dir)
 	moving = true
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, _step_t())
 	tw.finished.connect(_finish_move.bind(from_tile))
+	active_tween = tw
 	return true
 
 
@@ -231,16 +296,138 @@ func pull_to(pos: Vector2) -> bool:
 		return false
 	var from_tile := GameState.tile_of(global_position)
 	GameState.claim_tile(GameState.tile_of(pos), self)
+	_last_tile = from_tile
+	_last_dir = (pos - global_position).normalized()
+	_move_to_tile = GameState.tile_of(pos)
 	moving = true
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", pos, _step_t())
 	tw.finished.connect(_finish_move.bind(from_tile))
+	active_tween = tw
 	return true
 
 
 func _finish_move(from_tile: Vector2i) -> void:
 	moving = false
+	active_tween = null
+	_move_to_tile = Vector2i(-999, -999)
 	GameState.release_tile(from_tile, self)
+
+
+# Called when a grab drag/pull tween is still in flight for a frame or two after the
+# player's step ended. Cancels that tween and parks the rock on the tile it was already
+# entering - never back on the tile it came from, which is how a rotation used to leave
+# the rock stranded behind the player. Returns false (rock untouched) if that tile is
+# not free to stand on, so the rotation can be retried once the rock settles.
+func _settle_for_rotation(player_tile: Vector2i) -> bool:
+	if interrupted:
+		return false
+	var dest := _move_to_tile
+	if dest.x < -100:
+		return false
+	if dest == GameState.tile_of(global_position):
+		return false
+	var rel := Vector2(dest - player_tile)
+	if rel == Vector2.ZERO or absf(rel.x) > 1.0 or absf(rel.y) > 1.0:
+		return false
+	var p = get_tree().get_first_node_in_group("player")
+	if p != null:
+		# never park the rock on the player, or on the tile they are walking into
+		if dest == GameState.tile_of(p.global_position):
+			return false
+		if p.moving and dest == GameState.tile_of(p.step_target):
+			return false
+	if _station_blocked(dest):
+		return false
+	if active_tween != null and active_tween.is_valid():
+		active_tween.kill()
+	active_tween = null
+	GameState.release_all(self)
+	global_position = _tile_center(dest)
+	GameState.claim_tile(dest, self)
+	moving = false
+	interrupted = false
+	return true
+
+
+# True when the boulder's body would overlap a wall, water, or another occupant at that
+# tile. Uses the real collision shape instead of a center point probe, so a rotation can
+# never park the rock half-inside a wall corner.
+func _station_blocked(tile: Vector2i) -> bool:
+	if GameState.is_water(tile) and not GameState.is_water_bridge(tile):
+		return true
+	if GameState.occupant_at(tile, self) != null:
+		return true
+	var center := _tile_center(tile)
+	if GameState.node_at("player", center) != null:
+		return true
+	var shape := get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape == null or shape.shape == null:
+		return _tile_solid(tile)
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = shape.shape
+	q.transform = Transform2D(0.0, center)
+	q.collision_mask = 1
+	var ignore_body: Array[RID] = [get_rid()]
+	q.exclude = ignore_body
+	return not get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+# R: pivot the rock one quarter-turn around the player, instantly. This is a pure
+# repositioning move (no damage, no stamina, no animation). It makes it possible to
+# line the rock up with a plate or a sliding lane that you cannot push it into directly.
+#
+# The rock always orbits the tile the player is actually standing on. Orbiting the stale
+# tile the player just left is what used to flip the rock to the opposite side of them
+# (and drag it out of grab range) when R was tapped while running. The turn is also
+# all-or-nothing: if neither side is free the rock does not move at all, so a tap can
+# never fling it somewhere unexpected.
+func rotate_around(player_pos: Vector2, clockwise: bool = true) -> bool:
+	if interrupted:
+		return false
+
+	var p = get_tree().get_first_node_in_group("player")
+	var player_tile := GameState.tile_of(player_pos)
+	if p != null:
+		# the player's own tile always wins over the position we were handed
+		player_tile = GameState.tile_of(p.global_position)
+
+	if moving:
+		# A grabbed rock may still be finishing its drag step. A thrown or plain sliding
+		# rock cannot be pivoted at all - the caller retries once it settles.
+		if not grabbed or not _settle_for_rotation(player_tile):
+			return false
+
+	var my_tile := GameState.tile_of(global_position)
+	var rel := Vector2(my_tile - player_tile)
+	if rel == Vector2.ZERO or absf(rel.x) > 1.0 or absf(rel.y) > 1.0:
+		return false
+	if not GameState.grab_corners and rel.x != 0.0 and rel.y != 0.0:
+		return false
+
+	var p_next := player_tile
+	if p != null and p.moving:
+		p_next = GameState.tile_of(p.step_target)
+	var order := [1, -1] if clockwise else [-1, 1]
+	for turn in order:
+		var new_rel := rel.rotated(PI / 2.0 * float(turn)).round()
+		var target := player_tile + Vector2i(new_rel)
+		if target == my_tile or target == player_tile or target == p_next:
+			continue
+		# Keeping the rock within reach is the whole point of the move: in sides-only
+		# grab mode a diagonal slot would drop it out of the player's hands.
+		if not GameState.grab_corners and new_rel.x != 0.0 and new_rel.y != 0.0:
+			continue
+		if _station_blocked(target):
+			continue
+		GameState.release_all(self)
+		global_position = _tile_center(target)
+		GameState.claim_tile(target, self)
+		var sprite := get_node_or_null("Sprite2D") as Sprite2D
+		if sprite != null:
+			sprite.rotation = wrapf(sprite.rotation + PI / 2.0 * float(turn), -PI, PI)
+		return true
+	return false
 
 
 func _slide(dir: Vector2) -> void:
@@ -271,6 +458,9 @@ func _slide(dir: Vector2) -> void:
 			break
 		_apply_entry(dir, smashes, false, dmg, bone)
 		var from_tile := GameState.tile_of(global_position)
+		_last_tile = from_tile
+		_last_dir = dir
+		_move_to_tile = from_tile + Vector2i(dir)
 		GameState.claim_tile(from_tile + Vector2i(dir), self)
 		var tw := create_tween()
 		tw.tween_property(self, "global_position", global_position + dir * GameState.TILE, SLIDE_TIME)
@@ -376,16 +566,23 @@ func _break_bones(e) -> void:
 func _forbidden_push(dir: Vector2) -> bool:
 	# A wall directly in front is the only case that refuses to start. A tough enemy
 	# still takes the hit, but the boulder won't move, so the player must not follow.
-	var will_move := _can_enter(dir, true, true, FORBIDDEN_DAMAGE)
+	var dmg := _forbidden_damage()
+	var will_move := _can_enter(dir, true, true, dmg)
 	if not will_move and _enemy_in(dir) == null:
 		return false
 	if not GameState.spend_dial_stamina():
 		return false
-	_forbidden_strike(dir)
+	_forbidden_strike(dir, dmg)
 	return will_move
 
 
-func _forbidden_strike(dir: Vector2) -> void:
+func _forbidden_damage() -> int:
+	# The forbidden strike is already the boss-deleting opener; damage buffs do not
+	# multiply it, so the 60 HP final boss still has to be finished.
+	return FORBIDDEN_DAMAGE
+
+
+func _forbidden_strike(dir: Vector2, dmg: int) -> void:
 	moving = true
 	var sprite := get_node_or_null("Sprite2D") as Sprite2D
 	var sprite_scale := sprite.scale if sprite != null else Vector2.ONE
@@ -416,15 +613,17 @@ func _forbidden_strike(dir: Vector2) -> void:
 	var impact_pos := global_position + dir * GameState.TILE
 	var hit_enemy := false
 	while steps < MAX_SLIDE:
-		if not _can_enter(dir, true, true, FORBIDDEN_DAMAGE):
+		if not _can_enter(dir, true, true, dmg):
 			impact_pos = global_position + dir * GameState.TILE
-			if _hit_enemy(dir, FORBIDDEN_DAMAGE):
+			if _hit_enemy(dir, dmg):
 				hit_enemy = true
 			break
 		var from_tile := GameState.tile_of(global_position)
 		var target_tile := from_tile + Vector2i(dir)
 		var target_pos := _tile_center(target_tile)
-		_apply_entry(dir, true, true, FORBIDDEN_DAMAGE)
+		_last_tile = from_tile
+		_last_dir = dir
+		_apply_entry(dir, true, true, dmg)
 		GameState.claim_tile(target_tile, self)
 		var lunge := create_tween()
 		lunge.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)

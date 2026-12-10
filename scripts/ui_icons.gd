@@ -91,3 +91,19 @@ static func draw_loot(canvas: CanvasItem, center: Vector2, item_id: String) -> v
 				Color(0.45, 0.95, 0.45))
 		_:
 			canvas.draw_circle(center, 8.0, c)
+
+
+static func draw_accessory(canvas: CanvasItem, center: Vector2, accessory_id: String) -> void:
+	var def: Dictionary = GameState.accessory_def(accessory_id)
+	var c := Color(def.get("color", Color(0.9, 0.8, 0.4)))
+	if GameState.accessory_slot(accessory_id) == "necklace":
+		canvas.draw_arc(center + Vector2(0, -3), 9.0, 0.15, PI - 0.15, 20, c, 1.5)
+		canvas.draw_colored_polygon(PackedVector2Array([
+			center + Vector2(0, 3), center + Vector2(5, 8),
+			center + Vector2(0, 14), center + Vector2(-5, 8),
+		]), c)
+		canvas.draw_circle(center + Vector2(-1, 7), 1.4, Color(1, 1, 1, 0.6))
+	else:
+		canvas.draw_arc(center + Vector2(0, 2), 8.0, 0.0, TAU, 24, c, 2.4)
+		canvas.draw_circle(center + Vector2(0, -6), 3.6, c)
+		canvas.draw_circle(center + Vector2(-1, -7), 1.2, Color(1, 1, 1, 0.7))

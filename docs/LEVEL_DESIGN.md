@@ -46,8 +46,9 @@ Inside a level's `objects=[...]`, use `O(type, x, y, **properties)`:
 | `turret` | `mode`, `direction` for fixed turrets |
 | `chest` | `loot` (0 stamina, 1 heal, 2 key, 3 max HP, 4 bandage, 5 stamina flask, 6 secret cache), `amount` |
 | `breakable` | cracked wall the boulder smashes |
-| `hidden_door` | `link_id`, `secret_id`, `secret_name` |
+| `hidden_door` | `link_id`, `secret_id`, `secret_name`; add `needs_key=True, key_id="bone"/"silver"/"ember"` for a smuggler-key secret |
 | `secret_cover` | `secret_id`; hides a secret alcove with wall tiles |
+| `accessory` | `accessory_id` for a necklace/ring (see `GameState.ACCESSORY_DEFS`) |
 | `boss` | `boss_hp` |
 
 The `vendor` is best placed inside a secret room or safe pocket; it is a solid counter, so
@@ -70,14 +71,19 @@ plate or key that opens them.
   whatever the dial is set to. The dial only charges for a push. Ctrl toggles Q between
   grabbing from the four sides + four corners, or only the four sides.
 - The power kick is a fixed 18-stamina burst and ignores the dial. It works from a side
-  or from a corner tip, so it can launch the boulder diagonally.
+  or from a corner tip, so it can launch the boulder diagonally. It also smashes
+  `breakable` walls, so a masonry route always has a low-dial fallback.
 - Dial abilities (shown on the HUD and in the power wheel):
   1 push, 2 push + bonus damage, 3 slide, 4 slide + bonus, 5 ricochet, 6 ricochet + bonus,
   7 airborne impact shockwave, 8 impact + bonus, 9 bone breaker (20% slow for 3s),
   10 bone breaker + bonus, 11 forbidden technique (all stamina, 5s lock, 50 damage,
   time stop, then slides until it hits something).
+- Stamina capacity is `GameState.STAMINA_BY_LEVEL[room]` plus relic bonuses (and any
+  equipped necklace). Levelling up no longer adds max stamina or max HP. Early rooms are
+  deliberately tight; the high dials become affordable through room progress and relics.
 - Stamina costs are `GameState.STAMINA_COST`: dials 3/5/7 cost 30, 4/6/8 cost 40, 9 costs
-  70 and 10 costs 100. Dial 11 drains everything and locks stamina for 5s.
+  70 and 10 costs 100. Dial 11 drains everything and locks stamina for 5s (1.5s less with
+  the Ash Crown relic).
 - Dial damage is `GameState.DIAL_DAMAGE`: 1, 3, 5, 8, 12, 16, 20, 25, 30, 40, 50. The dial
   never changes enemy movement speed or turret fire rate; those stay static.
 - Even dials are the same ability as the odd dial below them, plus
@@ -90,9 +96,9 @@ Keep `max_dial` at 6 for early rooms, 8–10 for the middle, and 11 for the late
 
 ## Extra enemies and torches
 
-- `REINFORCEMENTS` in `tools/generate_levels.py` adds enemies on top of the hand-placed ones.
-  Each entry is keyed by level file, so the difficulty curve can be tuned without touching
-  the room layouts above it.
+- `REINFORCEMENTS` in `tools/generate_levels.py` can add enemies on top of the hand-placed
+  ones. The current puzzle pass leaves it empty and hand-places enemies next to the puzzle
+  routes, so every kill stays reachable before the exit opens.
 - Normal enemies are melee/charge only; `attack=3` and `attack=4` were removed.
 - `O("elite", x, y, max_hp=..., mode=..., attack=...)` spawns a tougher melee enemy. Elites
   use the enemy scene with `elite=true`, a gold aura, a larger sprite and an always-visible
@@ -162,28 +168,35 @@ player's side of the route and give the door a matching `key_id`.
 The generated levels use three examples:
 
 - `level_10`: plate at `(26, 8)` holds a `hidden_door` at `(23, 8)` open. The sealed
-  strongroom behind it contains a relic and a cache.
+  strongroom behind it contains relic R07 and a cache.
 - `level_07`: plate at `(9, 12)` opens the debtor's cell in the bottom-left room.
-- `level_11`: a blue key at `(11, 6)` unlocks the lower-right vault door at `(16, 7)`.
+- `level_11`: plate at `(10, 8)` holds the reliquary door at `(10, 1)` open; the blue key
+  and door at `(16, 7)` guard an optional loot pocket instead.
 
-Give every new vault a unique relic (`collectible`), and use `loot=6` for a one-time
-secret cache (2 bandages, 1 flask, 40 stamina). Relics feed the permanent relic blessing:
-every 3 relics raises max HP, so optional rooms are worth the detour.
+Give every new vault a relic (`collectible`), a necklace/ring (`accessory`), or a cache; use
+`loot=6` for a one-time secret cache (2 bandages, 1 flask, 40 stamina). Relics feed the
+permanent relic blessing: every 2 relics raises max HP, so optional rooms are worth the
+detour.
 
 ## Water
 
 `water` tiles are impassable for the player and for enemy pathing, but the boulder can be
 pushed through them. Throwing **Rock Jr.** at water makes him float and registers that tile
-as a one-tile bridge for the rest of the room (Rock Jr. is spent as a bridge until the room
-restarts). Use water to gate optional pickups or to make a boulder route that the player
-cannot follow directly.
+as a one-tile bridge. He is never spent: walking over the bridge and stepping off calls him
+back automatically, and pressing **2** within a couple of tiles recalls him from the floor
+or from the water (the bridge tile clears the moment he leaves). Use water to gate optional
+pickups or to make a boulder route that the player cannot follow directly.
 
-`level_09` demonstrates it: the Antechamber relic at `(1, 9)` is enclosed by water at
-`(1, 8)` and `(2, 9)`. Throw Rock Jr. onto `(2, 9)` from the open floor at `(3, 9)`.
+`level_06` hides the Necklace of the Deep on an island at `(1, 9)`, enclosed by water at
+`(1, 8)`, `(2, 8)` and `(2, 9)`. Throw Rock Jr. onto one of the water tiles from the open
+floor to make the crossing. `level_09` uses a single water tile at `(26, 5)` as the only
+corridor between the two halves of the Antechamber; the same Rock Jr. bridge is mandatory
+there. A room should still avoid requiring two *simultaneous* crossings, but Rock Jr. can
+always be recalled and thrown again.
 
 ## Secret rooms
 
-Three patterns are supported.
+Four patterns are supported.
 
 ### Alcove hidden by a wall cover
 
@@ -196,7 +209,7 @@ Before the lever is pulled, the cover draws the same wall texture as the border,
 pocket reads as solid wall. The lever opens the hidden door and fades the cover; the
 journal records the discovery.
 
-Examples: levels 5 and 10.
+Examples: levels 2, 4, 5, 9, 11 and 12.
 
 ### Pressure-plate vault
 
@@ -205,21 +218,63 @@ Examples: levels 5 and 10.
 3. Put a `plate` with the same `link_id` outside the pocket.
 
 The boulder must stay on the plate to keep the door open. Use this for optional relic/cache
-rooms. Examples: levels 7 and 10.
+rooms. Examples: levels 4, 7, 10 and 11.
+
+### Smuggler-key hidden door
+
+1. Carve a pocket with walls, as above.
+2. Put a `hidden_door` with `needs_key=True` and `key_id="bone"`, `"silver"` or `"ember"`.
+3. Do **not** put it in a lever/plate group: a smuggler-key door ignores levers.
+4. Sell the matching key at the Cellar vendor. Special keys persist across rooms and are
+   consumed when the door opens.
+
+Examples: the Cellar's strongbox (bone), the Antechamber's silver vault (silver), and the
+Vault's ember vault (ember).
 
 ### Full secret camera room
 
 The hidden door can also sit on a room boundary. The secret room is simply off-camera until
-the player walks in. Example: level 8's bottom-right room.
+the player walks in. The Cellar's smuggler room and the late-game subordinate nooks use this.
 
 Always give each secret a unique `secret_id` (for example `S05`) and a readable
 `secret_name`, because the Journal lists it.
 
-## Collectibles and notes
+## Puzzle patterns used by the new levels
 
-- `collectible` pickups are tracked in the Journal and persist across rooms.
-- Use a unique `item_id` and a short `label`.
+The 12 rooms are built as short puzzle chains rather than straight corridors. Reuse these
+patterns when editing:
+
+- **Timed gate run** — a lever with `hold_time` opens a gate, then closes. Pre-position the
+  rock before pulling the lever (levels 3 and 5). Always add a permanent return door and a
+  lever on the far side as well, so a player who crosses before clearing the first room can
+  never be stranded by the closing gate.
+- **Plate-held gate** — the boulder must stay on a plate while the player crosses. Bring the
+  rock through the gate first, then park it (levels 9 and 10).
+- **Two-stage plate + breakable** — smash the cracked wall with the boulder, then drag the
+  same boulder back onto a plate to open the door you need to walk through (level 4).
+- **Water chokepoint** — a single water tile is the only route; throw Rock Jr. onto it to
+  form a one-tile bridge (level 9). Water islands hide optional pickups (level 6).
+- **Off-path reliquary** — every relic lives in a pocket or side room away from the exit.
+  The player must choose to detour; the main path never requires a relic.
+- **Rotate the rock** — press `R` to pivot the boulder one quarter-turn around the player
+  (instant, free, no damage). Use it to line the rock up with a plate or a lane you cannot
+  push it into directly.
+
+## Collectibles, notes and jewellery
+
+- There are exactly **8 relics**, one in each of levels 2, 4, 5, 7, 8, 9, 10 and 11. Use the
+  canonical ids `R01`…`R08`; names, powers and colours live in `GameState.RELIC_DEFS`.
+  Every relic grants +3 max stamina; every 2 relics raises max HP by 1, capped at +4, so
+  collecting all eight gives the **7 HP maximum**.
+- Relics are tracked in the Journal and persist across rooms. Do not add more without
+  updating `RELIC_HP_CAP`; the bar is deliberately capped at 7.
+- Necklaces and rings use `O("accessory", x, y, accessory_id="...")`. See
+  `GameState.ACCESSORY_DEFS`; the player equips one necklace and two rings from the
+  Journal or Inventory. The late-game secret rooms hold six of them, and the vendor sells
+  the Ring of the Miser.
 - Notes are still one text file per note in `lore/`; edit the file content directly.
+  Picking one up opens the full-page reading overlay and pauses the world. The Journal
+  lore tab lists every collected note as a clickable card that opens the same overlay.
 
 ## Camera
 

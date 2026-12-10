@@ -72,7 +72,7 @@ func _ready() -> void:
 	quit_button = _button(box, "Quit", "quit_pressed")
 
 	var hint := Label.new()
-	hint.text = "Esc resume | Tab bag | L journal | 1-3 items"
+	hint.text = "Esc resume | Tab bag | L journal | R rotate | X restart"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.modulate = Color(1, 1, 1, 0.55)
 	hint.add_theme_font_size_override("font_size", 9)

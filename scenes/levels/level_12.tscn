@@ -1,100 +1,103 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene format=4 uid="uid://dep8raocs66a5"]
 
-[ext_resource type="PackedScene" path="res://scenes/boss.tscn" id="0_boss"]
-[ext_resource type="PackedScene" path="res://scenes/boulder.tscn" id="1_boulder"]
-[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="2_camera"]
-[ext_resource type="PackedScene" path="res://scenes/collectible.tscn" id="3_collectible"]
+[ext_resource type="PackedScene" uid="uid://dmheu6bc4lxs8" path="res://scenes/boss.tscn" id="0_boss"]
+[ext_resource type="PackedScene" uid="uid://c6taqaj7yewng" path="res://scenes/boulder.tscn" id="1_boulder"]
+[ext_resource type="Script" uid="uid://uvwp80c66idx" path="res://scripts/camera_rig.gd" id="2_camera"]
+[ext_resource type="PackedScene" uid="uid://2ynufxdrbref" path="res://scenes/chest.tscn" id="3_chest"]
 [ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="4_decor"]
-[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="5_elite"]
-[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="6_enemy"]
-[ext_resource type="PackedScene" path="res://scenes/exit.tscn" id="7_exit"]
-[ext_resource type="Script" path="res://scripts/level.gd" id="8_level"]
+[ext_resource type="PackedScene" uid="uid://ce7mvvamo0q6" path="res://scenes/exit.tscn" id="5_exit"]
+[ext_resource type="PackedScene" path="res://scenes/hidden_door.tscn" id="6_hidden_door"]
+[ext_resource type="Script" uid="uid://dsanab1wxhfx1" path="res://scripts/level.gd" id="7_level"]
+[ext_resource type="PackedScene" uid="uid://bep2rkrs3r1xm" path="res://scenes/lever.tscn" id="8_lever"]
 [ext_resource type="PackedScene" path="res://scenes/lore_note.tscn" id="9_note"]
-[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="10_player"]
-[ext_resource type="TileSet" path="res://scenes/levels/tileset.tres" id="11_tiles"]
-[ext_resource type="PackedScene" path="res://scenes/turret.tscn" id="12_turret"]
+[ext_resource type="PackedScene" uid="uid://cerdwpwcrd0jb" path="res://scenes/player.tscn" id="10_player"]
+[ext_resource type="PackedScene" path="res://scenes/secret_cover.tscn" id="11_secret_cover"]
+[ext_resource type="TileSet" uid="uid://by7833mhh5wos" path="res://scenes/levels/tileset.tres" id="12_tiles"]
+[ext_resource type="PackedScene" uid="uid://j3dv3os0iafb" path="res://scenes/turret.tscn" id="13_turret"]
+[ext_resource type="PackedScene" path="res://scenes/vendor.tscn" id="14_vendor"]
 
-[node name="Level" type="Node2D"]
-script = ExtResource("8_level")
+[node name="Level" type="Node2D" unique_id=580172577]
+script = ExtResource("7_level")
 room_title = "The Furnace"
 start_dial = 3
-max_dial = 11
 pa_speaker = "IXALUNE"
 pa_line = "Thank you for visiting the engine. Mind the heat."
 
-[node name="Walls" type="TileMapLayer" parent="."]
+[node name="Walls" type="TileMapLayer" parent="." unique_id=1057100842]
 z_index = -2
-tile_map_data = PackedByteArray("AAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAACAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAJAAAAAAAAAAAAAAAKAAAAAAAAAAAAAAALAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAANAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAARAAAAAAAAAAAAAAASAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAATAAEAAAAAAAAAAAAAAAIAAAAAAAAAAAATAAIAAAAAAAAAAAAAAAMAAAAAAAAAAAAIAAMAAAAAAAAAAAAMAAMAAAAAAAAAAAATAAMAAAAAAAAAAAAAAAQAAAAAAAAAAAATAAQAAAAAAAAAAAAAAAUAAAAAAAAAAAATAAUAAAAAAAAAAAAAAAYAAAAAAAAAAAATAAYAAAAAAAAAAAAAAAcAAAAAAAAAAAAIAAcAAAAAAAAAAAAMAAcAAAAAAAAAAAATAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAATAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAATAAkAAAAAAAAAAAAAAAoAAAAAAAAAAAABAAoAAAAAAAAAAAACAAoAAAAAAAAAAAADAAoAAAAAAAAAAAAEAAoAAAAAAAAAAAAFAAoAAAAAAAAAAAAGAAoAAAAAAAAAAAAHAAoAAAAAAAAAAAAIAAoAAAAAAAAAAAAJAAoAAAAAAAAAAAAKAAoAAAAAAAAAAAALAAoAAAAAAAAAAAAMAAoAAAAAAAAAAAANAAoAAAAAAAAAAAAOAAoAAAAAAAAAAAAPAAoAAAAAAAAAAAAQAAoAAAAAAAAAAAARAAoAAAAAAAAAAAASAAoAAAAAAAAAAAATAAoAAAAAAAAAAAA=")
-tile_set = ExtResource("11_tiles")
+tile_map_data = PackedByteArray("AAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAACAAAAAAAAAAAAAAADAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAHAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAJAAAAAAAAAAAAAAAKAAAAAAAAAAAAAAALAAAAAAAAAAAAAAAMAAAAAAAAAAAAAAANAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAARAAAAAAAAAAAAAAASAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAADAAEAAAAAAAAAAAATAAEAAAAAAAAAAAAAAAIAAAAAAAAAAAATAAIAAAAAAAAAAAAAAAMAAAAAAAAAAAABAAMAAAAAAAAAAAACAAMAAAAAAAAAAAADAAMAAAAAAAAAAAAIAAMAAAAAAAAAAAAMAAMAAAAAAAAAAAATAAMAAAAAAAAAAAAAAAQAAAAAAAAAAAATAAQAAAAAAAAAAAAAAAUAAAAAAAAAAAATAAUAAAAAAAAAAAAAAAYAAAAAAAAAAAATAAYAAAAAAAAAAAAAAAcAAAAAAAAAAAAIAAcAAAAAAAAAAAAMAAcAAAAAAAAAAAATAAcAAAAAAAAAAAAAAAgAAAAAAAAAAAATAAgAAAAAAAAAAAAAAAkAAAAAAAAAAAATAAkAAAAAAAAAAAAAAAoAAAAAAAAAAAABAAoAAAAAAAAAAAACAAoAAAAAAAAAAAADAAoAAAAAAAAAAAAEAAoAAAAAAAAAAAAFAAoAAAAAAAAAAAAGAAoAAAAAAAAAAAAHAAoAAAAAAAAAAAAIAAoAAAAAAAAAAAAJAAoAAAAAAAAAAAAKAAoAAAAAAAAAAAALAAoAAAAAAAAAAAAMAAoAAAAAAAAAAAANAAoAAAAAAAAAAAAOAAoAAAAAAAAAAAAPAAoAAAAAAAAAAAAQAAoAAAAAAAAAAAARAAoAAAAAAAAAAAASAAoAAAAAAAAAAAATAAoAAAAAAAAAAAA=")
+tile_set = ExtResource("12_tiles")
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1437352671]
 position = Vector2(320, 180)
 script = ExtResource("2_camera")
 
-[node name="Player" parent="." instance=ExtResource("10_player")]
-position = Vector2(112.0, 240.0)
+[node name="Player" parent="." unique_id=531389882 instance=ExtResource("10_player")]
+position = Vector2(112, 240)
 
-[node name="boulder" parent="." instance=ExtResource("1_boulder")]
-position = Vector2(176.0, 240.0)
+[node name="boulder" parent="." unique_id=770995329 instance=ExtResource("1_boulder")]
+position = Vector2(176, 240)
 
-[node name="exit" parent="." instance=ExtResource("7_exit")]
-position = Vector2(528.0, 48.0)
-require_clear = true
+[node name="exit" parent="." unique_id=78319884 instance=ExtResource("5_exit")]
+position = Vector2(528, 48)
 
-[node name="boss" parent="." instance=ExtResource("0_boss")]
-position = Vector2(464.0, 144.0)
-boss_hp = 60
+[node name="boss" parent="." unique_id=1451546505 instance=ExtResource("0_boss")]
+position = Vector2(464, 144)
 
-[node name="turret" parent="." instance=ExtResource("12_turret")]
-position = Vector2(112.0, 80.0)
+[node name="turret" parent="." unique_id=1787038943 instance=ExtResource("13_turret")]
+position = Vector2(144, 48)
 mode = 1
 
-[node name="turret2" parent="." instance=ExtResource("12_turret")]
-position = Vector2(528.0, 272.0)
+[node name="turret2" parent="." unique_id=971793328 instance=ExtResource("13_turret")]
+position = Vector2(528, 272)
 mode = 1
 
-[node name="note" parent="." instance=ExtResource("9_note")]
-position = Vector2(80.0, 272.0)
+[node name="note" parent="." unique_id=1278673210 instance=ExtResource("9_note")]
+position = Vector2(112, 272)
 note_id = "L12N17"
 
-[node name="collectible" parent="." instance=ExtResource("3_collectible")]
-position = Vector2(48.0, 304.0)
-item_id = "C12"
-label = "Furnace ember"
+[node name="lever" parent="." unique_id=592037365 instance=ExtResource("8_lever")]
+position = Vector2(80, 272)
+link_id = "final12"
 
-[node name="decor" parent="." instance=ExtResource("4_decor")]
-position = Vector2(592.0, 48.0)
+[node name="hidden_door" parent="." unique_id=1010957126 instance=ExtResource("6_hidden_door")]
+position = Vector2(112, 80)
+link_id = "final12"
+secret_id = "S12"
+secret_name = "The quartermaster's last stop"
+
+[node name="secret_cover" parent="." unique_id=377450028 instance=ExtResource("11_secret_cover")]
+position = Vector2(80, 80)
+secret_id = "S12"
+
+[node name="vendor" parent="." unique_id=2139048394 instance=ExtResource("14_vendor")]
+position = Vector2(48, 80)
+
+[node name="chest" parent="." unique_id=733993447 instance=ExtResource("3_chest")]
+position = Vector2(48, 48)
+loot = 6
+amount = 1
+
+[node name="decor" parent="." unique_id=1469964146 instance=ExtResource("4_decor")]
+z_index = -1
+position = Vector2(592, 36)
 kind = 5
 wall_mounted = true
 
-[node name="enemy" parent="." instance=ExtResource("6_enemy")]
-position = Vector2(80.0, 176.0)
-mode = 1
-attack = 2
-
-[node name="enemy2" parent="." instance=ExtResource("6_enemy")]
-position = Vector2(560.0, 176.0)
-mode = 1
-attack = 2
-
-[node name="elite" parent="." instance=ExtResource("5_elite")]
-position = Vector2(336.0, 80.0)
-elite = true
-mode = 2
-attack = 1
-max_hp = 48
-
-[node name="decor2" parent="." instance=ExtResource("4_decor")]
-position = Vector2(112.0, 48.0)
+[node name="decor2" parent="." unique_id=1689636778 instance=ExtResource("4_decor")]
+z_index = -1
+position = Vector2(112, 316)
 kind = 1
 wall_mounted = true
 
-[node name="decor3" parent="." instance=ExtResource("4_decor")]
-position = Vector2(112.0, 304.0)
+[node name="decor3" parent="." unique_id=1461712297 instance=ExtResource("4_decor")]
+z_index = -1
+position = Vector2(528, 316)
 kind = 1
 wall_mounted = true
 
-[node name="decor4" parent="." instance=ExtResource("4_decor")]
-position = Vector2(528.0, 304.0)
+[node name="decor4" parent="." unique_id=1281484257 instance=ExtResource("4_decor")]
+z_index = -1
+position = Vector2(304, 36)
 kind = 1
 wall_mounted = true

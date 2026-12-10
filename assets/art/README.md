@@ -29,8 +29,8 @@ remote.png    rock_jr.png   bandage.png   flask.png   torch.png
 scrap.png     bone_charm.png  relic_shard.png
 ```
 
-They are used by the hotbar, inventory, key pickups, notes, relic pickups and enemy loot
-drops.
+They are used by the C item wheel, inventory, key pickups, notes, relic pickups and enemy
+loot drops.
 
 ## Decor
 

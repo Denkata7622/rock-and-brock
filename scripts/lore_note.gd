@@ -66,6 +66,7 @@ func _draw() -> void:
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
-	if GameState.collect_note(note_id, note_text):
-		GameState.popup("Lore note", global_position + Vector2(0, -18))
+	# collect_note emits note_collected, which opens the reading overlay and pauses the
+	# world. No floating popup here: the note itself is the feedback.
+	GameState.collect_note(note_id, note_text)
 	queue_free()

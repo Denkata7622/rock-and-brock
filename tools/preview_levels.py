@@ -32,6 +32,7 @@ MARK = {
     "breakable": "w",
     "boss": "Z",
     "collectible": "o",
+    "accessory": "a",
     "decor": "d",
     "hidden_door": "H",
     "secret_cover": "s",

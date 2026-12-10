@@ -38,6 +38,9 @@ func _physics_process(delta: float) -> void:
 	var p = get_tree().get_first_node_in_group("player")
 	var ppos: Vector2 = p.step_target if (p != null and p.moving) else (p.global_position if p != null else Vector2.ZERO)
 	if p == null or p.dead or not GameState.same_room(global_position, ppos):
+		# Leaving the room (or dying) mid-telegraph must not leave the aim line lit and
+		# the turret stuck red forever.
+		_clear_charge()
 		return
 	timer -= delta
 
@@ -79,8 +82,25 @@ func _cooldown() -> float:
 	return interval * Settings.cooldown_mult()
 
 
+func _clear_charge() -> void:
+	if not charging:
+		return
+	charging = false
+	modulate = Color(1, 1, 1)
+	if timer <= 0.0:
+		timer = _cooldown()
+	queue_redraw()
+
+
 func _aim_at(p) -> Vector2:
-	var target = p.global_position + p.last_dir * GameState.TILE * lead_tiles
+	# Lead the step the player is actually taking. A stationary player has no heading -
+	# using p.last_dir here made every tracking turret fire one tile in front of a player
+	# standing still, which looked like it was aiming at the tile in front of them.
+	var target: Vector2 = p.global_position
+	if p.moving:
+		var step: Vector2 = p.step_target - p.global_position
+		if step.length_squared() > 0.001:
+			target += step.normalized() * GameState.TILE * lead_tiles
 	return (target - global_position).normalized()
 
 

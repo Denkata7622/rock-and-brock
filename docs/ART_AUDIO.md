@@ -52,7 +52,7 @@ To use your own character art, assign textures in the scenes above. The project 
 - Carried torch: `scripts/carried_torch.gd` (light pool in `scripts/darkness.gd`)
 - Journal: `scripts/journal_ui.gd`
 - Pause: `scripts/pause_menu.gd`
-- Rotary dial: `scripts/dial_view.gd`
+- Item wheel (C hotbar): `scripts/item_wheel.gd`
 - Power wheel: `scripts/dial_wheel.gd`
 
 The UI is built in code to keep it easy to tweak from one place. Colours are inline

@@ -57,8 +57,9 @@ func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("player"):
 		return
 	if kind == "coins":
-		GameState.add_coins(amount)
-		GameState.popup("+%d coin%s" % [amount, "" if amount == 1 else "s"],
+		var gained := maxi(1, roundi(float(amount) * GameState.coin_mult()))
+		GameState.add_coins(gained)
+		GameState.popup("+%d coin%s" % [gained, "" if gained == 1 else "s"],
 			global_position + Vector2(0, -14))
 	else:
 		GameState.add_item(kind, amount)

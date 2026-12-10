@@ -4,7 +4,7 @@ extends StaticBody2D
 #   STAMINA  +amount stamina (this room)
 #   HEAL     +amount hp (this room)
 #   KEY      a key for a gold door (this room)
-#   MAX_HP   +amount max hp for the rest of the run (can only be taken once)
+#   MAX_HP   legacy slot: now a stamina surge (max HP is relic-only)
 #   BANDAGE  +amount bandages (heal 1 hp each)
 #   FLASK    +amount stamina flasks (restore stamina)
 #   CACHE    secret-room payout: 2 bandages + 1 flask + 40 stamina. One-time per run.
@@ -48,10 +48,8 @@ func open() -> void:
 			GameState.add_key("gold")
 			_popup("Gold key!")
 		Loot.MAX_HP:
-			GameState.add_max_hp(amount)
-			GameState.opened_chests[_id()] = true
-			GameState.save_run()
-			_popup("+%d max hp" % amount)
+			GameState.add_stamina(amount * 15.0)
+			_popup("+%d stamina" % (amount * 15))
 		Loot.BANDAGE:
 			GameState.add_item("bandage", amount)
 			_popup("+%d bandage" % amount)

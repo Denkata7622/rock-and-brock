@@ -26,6 +26,7 @@ const INVULN_TIME := 1.0
 const SPAWN_PROTECTION := 0.8
 const KICK_COOLDOWN := 0.6
 const KICK_BUFFER := 0.18   # pressing Shift slightly early still counts
+const ROTATE_BUFFER := 0.35  # an R pressed mid-step fires the moment that step ends
 const CarriedTorch := preload("res://scripts/carried_torch.gd")
 const MOVES := {
 	"move_right": Vector2.RIGHT,
@@ -40,6 +41,7 @@ var last_dir := Vector2.DOWN   # last direction we moved (turrets and ambushers 
 var invuln := 0.0
 var kick_cd := 0.0
 var kick_wait := 0.0           # time left on a buffered Shift press
+var rotate_wait := 0.0         # time left on a buffered R press (applied on a whole tile)
 var step_target := Vector2.ZERO  # tile we are walking into (valid while moving)
 var held: Array[Vector2] = []  # directions currently held, newest last
 var hold_time := 0.0
@@ -62,7 +64,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if dead or GameState.power_wheel_open or GameState.cinematic:
+	if dead or GameState.any_wheel_open() or GameState.cinematic:
 		return
 	if event.is_action_pressed("toggle_grab"):
 		GameState.toggle_grab_mode()
@@ -90,6 +92,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event.is_action_pressed("restart"):
 		GameState.restart_room()
+	elif event.is_action_pressed("rotate"):
+		_queue_rotate()
 	elif event.is_action_pressed("kick"):
 		kick_wait = KICK_BUFFER
 		_try_kick()
@@ -115,12 +119,13 @@ func _release(d: Vector2) -> void:
 
 func _on_step_done() -> void:
 	moving = false
+	_flush_rotate()                 # R pressed while running lands here, on a whole tile
 	_continue()
 
 
 # Called whenever we are free to move: plays a buffered tap, or keeps running.
 func _continue() -> void:
-	if dead or moving or _remote_aiming() or GameState.power_wheel_open:
+	if dead or moving or _remote_aiming() or GameState.any_wheel_open():
 		return
 	if buffered != Vector2.ZERO:
 		var d := buffered
@@ -133,6 +138,7 @@ func _continue() -> void:
 
 func _physics_process(delta: float) -> void:
 	if dead or GameState.cinematic:
+		rotate_wait = 0.0
 		return
 	invuln = maxf(invuln - delta, 0.0)
 	kick_cd = maxf(kick_cd - delta, 0.0)
@@ -143,11 +149,19 @@ func _physics_process(delta: float) -> void:
 		kick_wait -= delta
 		if _try_kick():
 			kick_wait = 0.0
+	if rotate_wait > 0.0 and not GameState.any_wheel_open():
+		rotate_wait = maxf(rotate_wait - delta, 0.0)
+		if not moving and _rotate_rock(false):
+			rotate_wait = 0.0
+		elif rotate_wait <= 0.0:
+			rotate_wait = 0.0
+			_rotate_rock(true)     # say why the buffered turn never happened
 
-	if GameState.power_wheel_open:
+	if GameState.any_wheel_open():
 		held.clear()
 		buffered = Vector2.ZERO
 		hold_time = 0.0
+		rotate_wait = 0.0
 		return
 
 	# yellow tint while holding the boulder, blink while invulnerable
@@ -197,7 +211,7 @@ func _grabbed_boulder():
 # the rock comes into reach - even if it is mid-ricochet, which is stopped and picked up.
 func _refresh_grab() -> void:
 	var wants := Input.is_action_pressed("grab") and not dead \
-		and not GameState.power_wheel_open and not _remote_aiming()
+		and not GameState.any_wheel_open() and not _remote_aiming()
 	if not wants:
 		_release_grab()
 		return
@@ -250,6 +264,48 @@ func _release_grab() -> void:
 	grabbed_boulder = null
 
 
+# R: pivot the nearby/held boulder one quarter-turn around us, instantly.
+# No animation, no damage, no stamina. The turn is only ever applied while we stand on a
+# whole tile, because mid-step the rock is already being dragged into its next slot - and
+# orbiting the tile we just left is what flipped the rock to the wrong side of us and lost
+# it. A tap during a step is buffered and fires on the next tile boundary instead.
+func _queue_rotate() -> void:
+	if moving:
+		rotate_wait = ROTATE_BUFFER
+		return
+	rotate_wait = 0.0
+	_rotate_rock()
+
+
+# Buffered R that has come due at a tile boundary. Silent: the retry loop in
+# _physics_process announces the failure once, if it stays impossible.
+func _flush_rotate() -> void:
+	if rotate_wait <= 0.0 or moving or dead or GameState.any_wheel_open():
+		return
+	if _rotate_rock(false):
+		rotate_wait = 0.0
+
+
+func _rotate_rock(announce := true) -> bool:
+	var b = _grabbed_boulder()
+	if b == null:
+		b = _find_grab_boulder(global_position)
+	if b == null:
+		if announce:
+			GameState.popup("No rock in reach to rotate", global_position + Vector2(0, -20))
+		return false
+	if b.moving and not b.grabbed:
+		# a pushed/thrown rock cannot be pivoted; the buffered press retries until it can
+		if announce:
+			GameState.popup("Wait for the rock to settle", global_position + Vector2(0, -20))
+		return false
+	if b.rotate_around(global_position, true):
+		return true
+	if announce:
+		GameState.popup("No room to rotate the rock", global_position + Vector2(0, -20))
+	return false
+
+
 # Returns true if we actually moved.
 func try_move(dir: Vector2, step_time: float) -> bool:
 	var tile := GameState.TILE
@@ -291,6 +347,14 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 	if door != null and door.needs_key and not door.opened:
 		if not door.try_open():
 			GameState.popup("Need a %s key" % door.key_id, door.global_position + Vector2(0, -18))
+		return false
+
+	# hidden locked doors are disguised as wall and only react to a smuggler key
+	var secret_door = GameState.node_at("hidden_door", target)
+	if secret_door != null and secret_door.needs_key and not secret_door.opened:
+		if not secret_door.try_open():
+			GameState.popup("Need a %s key" % secret_door.key_id,
+				secret_door.global_position + Vector2(0, -18))
 		return false
 
 	GameState.step_time = step_time     # the boulder moves in sync with us
@@ -367,6 +431,17 @@ func _kick_pose(d: Vector2) -> void:
 
 func hurt(n: int = 1) -> void:
 	if dead or invuln > 0.0:
+		return
+	# Per-room safety nets from relics / rings. The Grave Ward negates a hit outright;
+	# the Second Wind turns the one fatal hit of the room into a 1 HP escape.
+	if GameState.ward_charges > 0:
+		invuln = INVULN_TIME * Settings.invuln_mult()
+		GameState.consume_ward()
+		GameState.shake.emit(4.0)
+		return
+	if GameState.hp - mini(n, GameState.MAX_PLAYER_HIT) <= 0 and GameState.consume_second_wind():
+		invuln = INVULN_TIME * Settings.invuln_mult()
+		GameState.shake.emit(7.0)
 		return
 	invuln = INVULN_TIME * Settings.invuln_mult()
 	GameState.damage_player(n)

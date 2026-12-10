@@ -4,6 +4,7 @@ extends StaticBody2D
 # before the collision is tested, so you never need a separate interact key).
 
 @export var vendor_name := "The Smuggler"
+@export var subordinate := false   # a hidden agent of the smuggler in a later room
 
 var t := 0.0
 
@@ -41,18 +42,20 @@ func _draw() -> void:
 			Color(0.18, 0.12, 0.08), 1.0)
 
 	# hooded smuggler
+	var cloak := Color(0.2, 0.16, 0.2) if subordinate else Color(0.17, 0.14, 0.18)
+	var eye := Color(0.5, 1.0, 0.62) if subordinate else Color(1.0, 0.78, 0.3)
 	draw_circle(o + Vector2(0, -8), 9.0, Color(0.14, 0.11, 0.15))
 	draw_colored_polygon(PackedVector2Array([
 		o + Vector2(-11, 2), o + Vector2(-7, -10), o + Vector2(0, -15),
 		o + Vector2(7, -10), o + Vector2(11, 2),
-	]), Color(0.17, 0.14, 0.18))
+	]), cloak)
 	draw_colored_polygon(PackedVector2Array([
 		o + Vector2(-6, -8), o + Vector2(0, -14), o + Vector2(6, -8),
 	]), Color(0.3, 0.24, 0.28))
 	# eyes
 	var glow := 0.55 + 0.45 * sin(t * 3.0)
-	draw_circle(o + Vector2(-2.5, -7), 1.4, Color(1.0, 0.78, 0.3, glow))
-	draw_circle(o + Vector2(2.5, -7), 1.4, Color(1.0, 0.78, 0.3, glow))
+	draw_circle(o + Vector2(-2.5, -7), 1.4, Color(eye, glow))
+	draw_circle(o + Vector2(2.5, -7), 1.4, Color(eye, glow))
 
 	# wares on the counter: a coin stack and a flask
 	draw_circle(Vector2(-8, 0), 3.0, Color(0.95, 0.76, 0.22))

@@ -57,13 +57,14 @@ def line(x0, y0, x1, y1):
 LEVELS = [
     dict(
         file="01", title="The Cell", rooms=(1, 1), start_dial=1, max_dial=6,
-        walls=[(10, y) for y in range(1, 10) if y != 5],
+        walls=[(10, y) for y in range(1, 10) if y not in (5, 8)],
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 16, 2),
             O("lever", 7, 2, link_id="a"), O("door", 10, 5, link_id="a"),
+            O("breakable", 10, 8),
             O("enemy", 15, 7, mode=1), O("enemy", 15, 2, mode=1),
+            O("enemy", 13, 3, mode=1),
             O("note", 3, 2), O("chest", 16, 8, loot=0, amount=8),
-            O("collectible", 18, 2, item_id="C01", label="Cracked medallion"),
             O("decor", 1, 1, kind=7), O("decor", 18, 8, kind=2),
             O("decor", 8, 0, kind=0, wall=True),
             O("decor", 18, 10, kind=5, wall=True),
@@ -71,74 +72,121 @@ LEVELS = [
     ),
     dict(
         file="02", title="The Locked Cell", rooms=(1, 1), start_dial=1, max_dial=7,
-        walls=[(x, 4) for x in range(1, 19) if x != 9],
+        walls=[(x, 4) for x in range(1, 19) if x != 9]
+               + [(4, 1), (4, 2), (4, 3), (1, 3), (2, 3), (3, 3)],
         objects=[
-            O("player", 4, 7), O("boulder", 7, 7), O("exit", 9, 1),
+            O("player", 4, 7), O("boulder", 7, 7), O("exit", 16, 2),
             O("key", 3, 8, key_id="gold"), O("door", 9, 4, key_id="gold"),
+            # The first secret: pull the low lever, then enter the wall hole at (4,2).
+            O("lever", 2, 8, link_id="secret2"),
+            O("hidden_door", 4, 2, link_id="secret2", secret_id="S02",
+              secret_name="The warden's hole"),
+            O("secret_cover", 2, 2, secret_id="S02"),
+            O("collectible", 2, 1, item_id="R01", label="Emberglass Eye"),
             O("enemy", 15, 7, mode=1), O("enemy", 15, 2, mode=1),
-            O("turret", 3, 2, mode=1), O("note", 16, 8),
-            O("collectible", 1, 8, item_id="C02", label="Bone die"),
+            O("enemy", 13, 2, mode=3),
+            O("note", 16, 8), O("chest", 13, 8, loot=4, amount=2),
             O("decor", 18, 9, kind=3),
         ],
     ),
     dict(
         file="03", title="Two Cells", rooms=(2, 1), start_dial=1, max_dial=8,
         doorways=[(19, 5)],
+        walls=[(30, y) for y in range(1, 10) if y != 8]
+               + [(34, 1), (34, 2), (35, 3), (36, 3), (37, 3)],
         objects=[
-            O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 2),
-            O("key", 3, 8, key_id="gold"), O("door", 19, 5, key_id="gold"),
-            O("enemy", 15, 7, mode=1), O("enemy", 30, 2, mode=1),
-            O("note", 16, 2), O("note", 30, 8), O("chest", 16, 8, loot=4, amount=2),
-            O("collectible", 1, 1, item_id="C03", label="Rusty keyring"),
+            O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 8),
+            # Timed gate: pull the lever, then drag the rock through before it shuts.
+            # A second, permanent return door on the far side means crossing early can
+            # never strand the player away from the other room's hostiles.
+            O("lever", 18, 8, link_id="gate3", hold_time=5.5),
+            O("door", 19, 5, link_id="gate3"),
+            O("door", 19, 6, link_id="return3"),
+            O("lever", 20, 6, link_id="return3"),
+            O("key", 22, 2, key_id="gold"), O("door", 30, 8, key_id="gold"),
+            O("lever", 21, 8, link_id="secret3"),
+            O("hidden_door", 34, 1, link_id="secret3", secret_id="S03",
+              secret_name="The high cell"),
+            O("secret_cover", 36, 2, secret_id="S03"),
+            O("accessory", 36, 1, accessory_id="ring_ram"),
+            O("enemy", 15, 7, mode=1), O("enemy", 25, 2, mode=1),
+            O("enemy", 33, 7, mode=1), O("turret", 25, 8, mode=1),
+            O("note", 16, 2), O("note", 28, 2),
+            O("chest", 24, 8, loot=4, amount=2),
             O("decor", 20, 1, kind=0), O("decor", 38, 9, kind=2),
             O("decor", 24, 10, kind=6, wall=True),
-            O("decor", 35, 0, kind=5, wall=True),
         ],
     ),
     dict(
         file="04", title="The Workshop", rooms=(1, 1), start_dial=5, max_dial=11,
-        walls=[(10, y) for y in range(1, 10) if y != 5],
+        walls=[(10, y) for y in range(1, 10) if y != 5]
+               + [(16, y) for y in range(1, 10) if y != 4]
+               + [(3, 1), (3, 2), (3, 3), (1, 3), (2, 3)],
         objects=[
-            O("player", 3, 7), O("boulder", 7, 5), O("exit", 16, 2),
-            O("breakable", 10, 5), O("enemy", 15, 7, mode=1), O("enemy", 5, 2, mode=1),
-            O("turret", 16, 8, mode=0, direction=(-1, 0)), O("note", 3, 2),
-            O("chest", 15, 2, loot=0, amount=5),
-            O("collectible", 18, 9, item_id="C04", label="Workshop gear"),
+            O("player", 5, 7), O("boulder", 7, 5), O("exit", 18, 8),
+            O("breakable", 10, 5),
+            O("door", 16, 4, link_id="vault4"),
+            # One plate opens both the main gate and the workshop strongbox.
+            O("plate", 4, 4, link_id="vault4"),
+            O("hidden_door", 3, 1, link_id="vault4", secret_id="S04",
+              secret_name="The sealed workshop"),
+            O("secret_cover", 2, 2, secret_id="S04"),
+            O("collectible", 1, 1, item_id="R02", label="Warden's Nail"),
+            O("enemy", 14, 7, mode=1), O("enemy", 5, 2, mode=1),
+            O("turret", 17, 2, mode=0, direction=(-1, 0)),
+            O("note", 8, 8), O("chest", 17, 8, loot=0, amount=5),
             O("decor", 1, 9, kind=3),
         ],
     ),
     dict(
         file="05", title="Guard Room", rooms=(1, 1), start_dial=1, max_dial=9,
-        walls=[(x, 4) for x in range(1, 19) if x != 9] + [(4, 1), (4, 3)],
+        walls=[(x, 4) for x in range(1, 19) if x != 9]
+               + [(4, 1), (4, 2), (4, 3), (1, 3), (2, 3), (3, 3)]
+               + [(12, 1), (12, 3)],
         objects=[
             O("player", 3, 7), O("boulder", 6, 7), O("exit", 9, 1),
-            O("door", 9, 4, link_id="a"), O("lever", 16, 8, link_id="a"),
-            O("enemy", 12, 7, mode=1), O("turret", 15, 7, mode=1), O("turret", 15, 2, mode=1),
-            O("note", 3, 2), O("chest", 16, 2, loot=5, amount=1),
-            O("lever", 2, 8, link_id="secret"),
-            O("hidden_door", 4, 2, link_id="secret", secret_id="S05", secret_name="Guard's cache"),
+            O("lever", 16, 8, link_id="gate5", hold_time=5.5),
+            O("door", 9, 4, link_id="gate5"),
+            # Permanent return door on the far side, so early crossings are never a trap.
+            O("door", 8, 4, link_id="return5"),
+            O("lever", 8, 3, link_id="return5"),
+            # Optional: drag the rock through the timed gate onto the high plate.
+            O("plate", 10, 2, link_id="secret5"),
+            O("hidden_door", 4, 2, link_id="secret5", secret_id="S05",
+              secret_name="Guard's cache"),
             O("secret_cover", 2, 2, secret_id="S05"),
-            O("collectible", 2, 1, item_id="C05", label="Warden's seal"),
-            O("decor", 1, 2, kind=0), O("decor", 3, 3, kind=2),
+            O("collectible", 2, 1, item_id="R03", label="Pale Root"),
+            O("enemy", 12, 7, mode=1), O("turret", 15, 7, mode=1),
+            O("turret", 15, 2, mode=1),
+            O("elite", 17, 6, max_hp=20, attack=1),
+            O("note", 3, 8), O("chest", 16, 2, loot=5, amount=1),
+            O("decor", 1, 2, kind=0), O("decor", 3, 6, kind=2),
         ],
     ),
     dict(
         file="06", title="The Pit", rooms=(1, 1), start_dial=1, max_dial=10,
-        walls=[(16, y) for y in range(1, 10) if y != 4],
+        walls=[(16, y) for y in range(1, 10) if y not in (4, 8)],
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 18, 2),
             O("key", 2, 2, key_id="gold"), O("door", 16, 4, key_id="gold"),
+            O("breakable", 16, 8),
             O("enemy", 8, 5, mode=1), O("enemy", 12, 5, mode=1),
-            O("bishop", 12, 2),
-            O("turret", 8, 8, mode=1), O("note", 3, 8), O("chest", 14, 8, loot=0, amount=5),
-            O("collectible", 1, 1, item_id="C06", label="Pit token"),
+            O("enemy", 18, 6, mode=1), O("bishop", 12, 2),
+            O("turret", 8, 8, mode=1), O("note", 3, 8),
+            O("chest", 14, 8, loot=0, amount=5),
+            # Water island: bridge (2,9) with Rock Jr. to reach the necklace.
+            O("water", 1, 8), O("water", 2, 8), O("water", 2, 9),
+            O("accessory", 1, 9, accessory_id="neck_deep"),
             O("decor", 18, 9, kind=6),
         ],
     ),
     dict(
         file="07", title="Crossroads", rooms=(2, 2), start_dial=1, max_dial=11,
         doorways=[(19, 5), (9, 10), (29, 10)],
-        walls=[(1, 13), (2, 13), (3, 13), (4, 11), (4, 12)],
+        walls=[(1, 13), (2, 13), (3, 13), (4, 11), (4, 12),
+               (8, 1), (8, 2), (8, 3), (8, 7), (8, 8), (8, 9),
+               (32, 1), (32, 2), (32, 3), (32, 7), (32, 8), (32, 9),
+               (22, 13), (22, 14), (22, 15)],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 19),
             O("key", 3, 2, key_id="gold"), O("key", 30, 2, key_id="red"),
@@ -149,12 +197,12 @@ LEVELS = [
             O("bishop", 33, 2),
             O("chest", 36, 8, loot=5, amount=1), O("chest", 3, 12, loot=4, amount=2),
             O("turret", 33, 19, mode=1),
-            O("collectible", 1, 1, item_id="C07", label="Crossroads charm"),
-            # Optional vault: leave the boulder on the plate to hold the hidden door open.
+            # Debtor's cell: leave the boulder on the plate to hold the hidden door.
             O("plate", 9, 12, link_id="vault7"),
             O("hidden_door", 2, 13, link_id="vault7", secret_id="S07",
               secret_name="Debtor's cell"),
-            O("collectible", 2, 11, item_id="C13", label="Debtor's tally"),
+            O("secret_cover", 2, 12, secret_id="S07"),
+            O("collectible", 2, 11, item_id="R04", label="Sable Pearl"),
             O("chest", 1, 12, loot=6, amount=1),
             O("decor", 1, 20, kind=7), O("decor", 38, 20, kind=4),
         ],
@@ -162,60 +210,107 @@ LEVELS = [
     dict(
         file="08", title="The Cellar", rooms=(2, 2), start_dial=1, max_dial=9,
         doorways=[(19, 5)],
+        walls=[(23, 16), (23, 17), (23, 18),
+               (20, 15), (21, 15), (22, 15), (23, 15),
+               (20, 19), (21, 19), (22, 19), (23, 19)],
         objects=[
             O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 2),
             O("key", 3, 2, key_id="blue"), O("door", 19, 5, key_id="blue"),
             O("note", 16, 8), O("note", 30, 8),
             O("enemy", 15, 7, mode=1), O("enemy", 30, 7, mode=1),
+            O("enemy", 25, 7, mode=1),
             O("bishop", 30, 2),
             O("turret", 33, 2, mode=1), O("chest", 36, 8, loot=4, amount=2),
-            O("lever", 36, 9, link_id="secret"),
-            O("hidden_door", 29, 10, link_id="secret", secret_id="S08", secret_name="Smuggler's room"),
-            O("vendor", 34, 15),
-            O("collectible", 30, 16, item_id="C08", label="Cellar reliquary"),
-            O("chest", 36, 16, loot=0, amount=6),
+            O("lever", 36, 9, link_id="secret8"),
+            O("hidden_door", 29, 10, link_id="secret8", secret_id="S08",
+              secret_name="Smuggler's room"),
+            O("vendor", 34, 15, vendor_name="The Smuggler"),
+            O("collectible", 30, 16, item_id="R05", label="Ash Crown"),
+            # Bone key sold by the smuggler opens this strongbox in his own room.
+            O("hidden_door", 23, 17, needs_key=True, key_id="bone",
+              secret_id="S08B", secret_name="The smuggler's strongbox"),
+            O("secret_cover", 21, 17, secret_id="S08B"),
+            O("accessory", 21, 16, accessory_id="ring_echo"),
+            O("chest", 36, 16, loot=6, amount=1),
             O("decor", 24, 15, kind=3), O("decor", 36, 18, kind=5),
         ],
     ),
     dict(
-        file="09", title="Antechamber", rooms=(1, 1), start_dial=1, max_dial=11,
-        walls=[(x, 5) for x in range(1, 19) if x not in (9, 15)],
+        file="09", title="Antechamber", rooms=(2, 1), start_dial=1, max_dial=11,
+        doorways=[(19, 5)],
+        walls=[(4, 1), (4, 2), (4, 3), (1, 3), (2, 3), (3, 3),
+               (26, 1), (26, 2), (26, 3), (26, 4), (26, 6), (26, 7), (26, 8), (26, 9),
+               (32, 1), (32, 2), (33, 3), (34, 3), (35, 3), (36, 1), (36, 2),
+               (32, 7), (32, 8), (32, 9), (33, 6), (34, 6), (35, 6), (36, 6), (37, 6),
+               (38, 7), (38, 8), (38, 9)],
         objects=[
-            O("player", 3, 7), O("boulder", 6, 7), O("exit", 9, 1),
-            O("door", 9, 5, link_id="a"), O("lever", 16, 8, link_id="a"),
-            O("turret", 3, 2, mode=1), O("turret", 16, 2, mode=1),
-            O("enemy", 12, 7, mode=1), O("bishop", 12, 2),
-            O("breakable", 15, 5), O("note", 3, 8), O("chest", 14, 8, loot=5, amount=1),
-            # C09 sits on a tiny island; bridge one water tile with Rock Jr. to reach it.
-            O("water", 1, 8), O("water", 2, 9),
-            O("collectible", 1, 9, item_id="C09", label="Antechamber sigil"),
+            O("player", 3, 7), O("boulder", 5, 7), O("exit", 38, 2),
+            # Main path: leave the boulder on the plate to hold the gate across the rooms.
+            O("plate", 8, 8, link_id="gate9"),
+            O("door", 19, 5, link_id="gate9"),
+            O("lever", 2, 8, link_id="relic9"),
+            O("hidden_door", 4, 2, link_id="relic9", secret_id="S09",
+              secret_name="The flooded reliquary"),
+            O("secret_cover", 2, 2, secret_id="S09"),
+            O("collectible", 1, 1, item_id="R06", label="Moon Dial"),
+            O("water", 26, 5),
+            # Silver key (bought in the Cellar) opens the ember necklace vault.
+            O("hidden_door", 32, 1, needs_key=True, key_id="silver",
+              secret_id="S09B", secret_name="The silver vault"),
+            O("secret_cover", 34, 2, secret_id="S09B"),
+            O("accessory", 34, 1, accessory_id="neck_ember"),
+            # A hidden subordinate keeps the late-run coin economy alive.
+            O("lever", 22, 2, link_id="sub9"),
+            O("hidden_door", 32, 8, link_id="sub9", secret_id="S09C",
+              secret_name="The fence's nook"),
+            O("secret_cover", 34, 7, secret_id="S09C"),
+            O("secret_cover", 37, 8, secret_id="S09C"),
+            O("secret_cover", 34, 9, secret_id="S09C"),
+            O("vendor", 35, 8, vendor_name="The Fence", subordinate=True),
+            O("enemy", 10, 2, mode=1), O("enemy", 22, 7, mode=1),
+            O("elite", 30, 2, max_hp=36, attack=1),
+            O("turret", 29, 5, mode=1),
+            O("note", 16, 2),
+            O("chest", 36, 9, loot=6, amount=1),
             O("decor", 18, 1, kind=0),
         ],
     ),
     dict(
         file="10", title="The Vault", rooms=(2, 1), start_dial=1, max_dial=10,
         doorways=[(19, 5)],
-        walls=[(4, 1), (4, 3), (1, 4), (2, 4), (3, 4),
-               (20, 6), (21, 6), (22, 6), (23, 6), (23, 7), (23, 9)],
+        walls=[(23, 7), (23, 8), (23, 9),
+               (20, 6), (21, 6), (22, 6), (23, 6),
+               (32, 1), (32, 2), (33, 3), (34, 3), (35, 3), (36, 1), (36, 2),
+               (32, 7), (32, 8), (32, 9), (33, 6), (34, 6), (35, 6), (36, 6), (37, 6),
+               (38, 7), (38, 8), (38, 9)],
         objects=[
-            O("player", 4, 7), O("boulder", 7, 7), O("exit", 36, 2),
+            O("player", 4, 7), O("boulder", 7, 7), O("exit", 38, 2),
             O("key", 3, 8, key_id="green"), O("door", 19, 5, key_id="green"),
             O("note", 16, 2), O("note", 30, 8),
             O("enemy", 15, 7, mode=1), O("enemy", 30, 7, mode=1),
+            O("elite", 33, 5, max_hp=40, mode=3, attack=2),
             O("bishop", 30, 2),
-            O("turret", 36, 7, mode=1),
-            O("chest", 3, 2, loot=3, amount=1), O("chest", 36, 8, loot=5, amount=2),
-            O("lever", 2, 7, link_id="secret"),
-            O("hidden_door", 4, 2, link_id="secret", secret_id="S10", secret_name="Vault niche"),
-            O("secret_cover", 2, 2, secret_id="S10"),
-            O("collectible", 2, 1, item_id="C10", label="Gilded cog"),
-            # Strongroom sealed behind a boulder-weighted plate.
+            O("turret", 36, 4, mode=1),
+            O("chest", 3, 2, loot=4, amount=2), O("chest", 34, 8, loot=5, amount=2),
+            # Strongroom held open by the boulder.
             O("plate", 26, 8, link_id="vault10"),
-            O("hidden_door", 23, 8, link_id="vault10", secret_id="S10B",
+            O("hidden_door", 23, 8, link_id="vault10", secret_id="S10",
               secret_name="The sealed strongroom"),
-            O("collectible", 21, 9, item_id="C14", label="Sealed ledger"),
+            O("collectible", 21, 9, item_id="R07", label="Grave Ward"),
             O("chest", 20, 7, loot=6, amount=1),
-            O("chest", 22, 9, loot=5, amount=1),
+            # Ember key vault.
+            O("hidden_door", 32, 2, needs_key=True, key_id="ember",
+              secret_id="S10B", secret_name="The ember vault"),
+            O("secret_cover", 34, 2, secret_id="S10B"),
+            O("accessory", 34, 1, accessory_id="ring_ward"),
+            # Hidden subordinate in the lower vault.
+            O("lever", 24, 2, link_id="sub10"),
+            O("hidden_door", 32, 8, link_id="sub10", secret_id="S10C",
+              secret_name="The quartermaster's nook"),
+            O("secret_cover", 34, 7, secret_id="S10C"),
+            O("secret_cover", 37, 8, secret_id="S10C"),
+            O("secret_cover", 34, 9, secret_id="S10C"),
+            O("vendor", 36, 8, vendor_name="The Quartermaster", subordinate=True),
             O("decor", 1, 2, kind=7), O("decor", 3, 3, kind=4),
         ],
     ),
@@ -223,18 +318,23 @@ LEVELS = [
         file="11", title="The Gauntlet", rooms=(1, 1), start_dial=6, max_dial=11,
         walls=[(6, y) for y in range(1, 10) if y != 5]
                + [(13, y) for y in range(1, 10) if y != 5]
-               + [(x, 7) for x in range(14, 19)],
+               + [(x, 7) for x in range(14, 19)]
+               + [(10, 1), (10, 2), (7, 3), (8, 3), (9, 3), (10, 3)],
         objects=[
             O("player", 2, 7), O("boulder", 3, 7), O("exit", 18, 2),
             O("breakable", 6, 5), O("breakable", 13, 5),
             O("key", 11, 6, key_id="blue"), O("door", 16, 7, key_id="blue"),
-            O("enemy", 8, 3, mode=1), O("enemy", 8, 7, mode=1),
+            O("enemy", 8, 4, mode=1), O("enemy", 8, 7, mode=1),
             O("bishop", 16, 3), O("enemy", 17, 6, mode=1),
-            O("turret", 10, 2, mode=1), O("turret", 10, 8, mode=1),
+            O("turret", 11, 2, mode=1), O("turret", 12, 8, mode=1),
+            # The gauntlet's reliquary: boulder plate holds the hidden door open.
+            O("plate", 10, 8, link_id="vault11"),
+            O("hidden_door", 10, 1, link_id="vault11", secret_id="S11",
+              secret_name="The gauntlet reliquary"),
+            O("secret_cover", 8, 2, secret_id="S11"),
+            O("collectible", 7, 1, item_id="R08", label="Titan's Heart"),
+            O("accessory", 9, 1, accessory_id="neck_vigil"),
             O("note", 18, 8), O("chest", 2, 2, loot=4, amount=2),
-            O("collectible", 1, 1, item_id="C11", label="Gauntlet medal"),
-            # Blue-key vault under the Gauntlet's right-hand lane.
-            O("collectible", 15, 8, item_id="C15", label="Vault sigil"),
             O("chest", 17, 9, loot=6, amount=1),
             O("chest", 14, 8, loot=5, amount=1),
             O("decor", 18, 9, kind=6),
@@ -242,13 +342,20 @@ LEVELS = [
     ),
     dict(
         file="12", title="The Furnace", rooms=(1, 1), start_dial=3, max_dial=11,
-        walls=[(8, 3), (8, 7), (12, 3), (12, 7)],
+        walls=[(8, 3), (8, 7), (12, 3), (12, 7),
+               (3, 1), (3, 2), (3, 3), (1, 3), (2, 3)],
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 16, 1, require_clear=True),
             O("boss", 14, 4, boss_hp=60),
-            O("turret", 3, 2, mode=1), O("turret", 16, 8, mode=1),
-            O("note", 2, 8),
-            O("collectible", 1, 9, item_id="C12", label="Furnace ember"),
+            O("turret", 4, 2, mode=1), O("turret", 16, 8, mode=1),
+            O("note", 3, 8),
+            # The last hidden subordinate, behind the furnace's wall.
+            O("lever", 2, 8, link_id="final12"),
+            O("hidden_door", 3, 2, link_id="final12", secret_id="S12",
+              secret_name="The quartermaster's last stop"),
+            O("secret_cover", 2, 2, secret_id="S12"),
+            O("vendor", 1, 2, vendor_name="The Quartermaster's Girl", subordinate=True),
+            O("chest", 1, 1, loot=6, amount=1),
             O("decor", 18, 1, kind=5),
         ],
     ),
@@ -276,68 +383,7 @@ PA_LINES = {
 # Normal enemies are melee-only: attack 0 none, 1 melee, 2 charge.
 # `elite` uses the same scene with elite=true and a larger max_hp.
 # mode: 0 patrol, 1 hunter, 2 ambush, 3 guard.
-REINFORCEMENTS = {
-    "01": [
-        O("enemy", 13, 3),
-        O("enemy", 16, 5),
-    ],
-    "02": [
-        O("enemy", 13, 2),
-        O("enemy", 5, 2, mode=3),
-    ],
-    "03": [
-        O("elite", 24, 2, max_hp=14),
-        O("enemy", 33, 7),
-        O("enemy", 28, 9, mode=2),
-    ],
-    "04": [
-        O("enemy", 8, 3, attack=1),
-        O("enemy", 14, 6, attack=1),
-        O("elite", 17, 4, max_hp=16),
-    ],
-    "05": [
-        O("enemy", 7, 5),
-        O("enemy", 13, 3, mode=3, attack=1),
-        O("elite", 17, 6, max_hp=20, attack=1),
-    ],
-    "06": [
-        O("elite", 7, 2, max_hp=24),
-        O("enemy", 13, 8, attack=1),
-        O("enemy", 4, 5, mode=2),
-    ],
-    "07": [
-        O("elite", 25, 12, max_hp=28, attack=1),
-        O("enemy", 22, 4, attack=2),
-        O("enemy", 8, 14, mode=3, attack=1),
-        O("enemy", 33, 8),
-    ],
-    "08": [
-        O("enemy", 10, 3),
-        O("enemy", 25, 2, attack=2),
-        O("elite", 33, 8, max_hp=32, mode=2, attack=1),
-        O("enemy", 25, 8, attack=1),
-    ],
-    "09": [
-        O("elite", 13, 2, max_hp=36),
-        O("enemy", 16, 6, attack=2),
-        O("enemy", 2, 8, mode=2, attack=1),
-    ],
-    "10": [
-        O("enemy", 8, 2, attack=2),
-        O("enemy", 24, 5, attack=2),
-        O("elite", 33, 5, max_hp=40, mode=3, attack=2),
-    ],
-    "11": [
-        O("enemy", 3, 6, attack=1),
-        O("enemy", 9, 4, attack=2),
-        O("elite", 16, 6, max_hp=44, attack=2),
-    ],
-    "12": [
-        O("enemy", 2, 5, attack=2),
-        O("enemy", 17, 5, attack=2),
-        O("elite", 10, 2, max_hp=48, mode=2, attack=1),
-    ],
-}
+REINFORCEMENTS = {}
 
 # Wall torches: three per room, on the first free spots from this list. They are the light
 # sources the darkness overlay uses, so every room needs a few. They are generated as
@@ -363,6 +409,7 @@ META = {
     "breakable": ("PackedScene", "res://scenes/breakable_wall.tscn", "breakable"),
     "boss": ("PackedScene", "res://scenes/boss.tscn", "boss"),
     "collectible": ("PackedScene", "res://scenes/collectible.tscn", "collectible"),
+    "accessory": ("PackedScene", "res://scenes/accessory.tscn", "accessory"),
     "decor": ("PackedScene", "res://scenes/decor.tscn", "decor"),
     "hidden_door": ("PackedScene", "res://scenes/hidden_door.tscn", "hidden_door"),
     "secret_cover": ("PackedScene", "res://scenes/secret_cover.tscn", "secret_cover"),
@@ -429,6 +476,16 @@ def validate(lv, walls, w, h):
 def add_torches(lv, walls, w, h):
     """Drop three wall torches into every room, on the first free candidate spots."""
     occupied = {(ob["x"], ob["y"]) for ob in lv["objects"]}
+    # Never light a secret pocket from the inside: the darkness overlay ignores walls,
+    # so a torch behind a secret cover would give the hiding place away.
+    covered = set()
+    for ob in lv["objects"]:
+        if ob["t"] != "secret_cover":
+            continue
+        cx, cy = ob["x"], ob["y"]
+        for dx in range(-1, 2):
+            for dy in range(-1, 2):
+                covered.add((cx + dx, cy + dy))
     rx, ry = lv["rooms"]
     for room_y in range(ry):
         for room_x in range(rx):
@@ -440,7 +497,7 @@ def add_torches(lv, walls, w, h):
                 x, y = ox + dx, oy + dy
                 if not (0 <= x < w and 0 <= y < h):
                     continue
-                if (x, y) in walls or (x, y) in occupied:
+                if (x, y) in walls or (x, y) in occupied or (x, y) in covered:
                     continue
                 lv["objects"].append(O("decor", x, y, kind=1, wall=True))
                 occupied.add((x, y))
@@ -501,6 +558,8 @@ def node_props(ob):
     elif t == "collectible":
         props.append(f'item_id = "{ob["item_id"]}"')
         props.append("label = " + json.dumps(ob.get("label", "Relic")))
+    elif t == "accessory":
+        props.append(f'accessory_id = "{ob["accessory_id"]}"')
     elif t == "decor":
         props.append(f'kind = {ob.get("kind", 0)}')
         if ob.get("flip"):
@@ -513,6 +572,9 @@ def node_props(ob):
         props.append(f'link_id = "{ob.get("link_id", "secret")}"')
         props.append(f'secret_id = "{ob["secret_id"]}"')
         props.append("secret_name = " + json.dumps(ob.get("secret_name", "Hidden chamber")))
+        if ob.get("needs_key"):
+            props.append("needs_key = true")
+            props.append(f'key_id = "{ob.get("key_id", "bone")}"')
     elif t == "secret_cover":
         props.append(f'secret_id = "{ob["secret_id"]}"')
         props.append("size_tiles = Vector2i(3, 3)")

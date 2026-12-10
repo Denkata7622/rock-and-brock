@@ -14,8 +14,11 @@ func _ready() -> void:
 	if GameState.has_collectible(item_id):
 		queue_free()
 		return
-	if label.is_empty():
-		label = item_id
+	if label.is_empty() or label == "Relic":
+		label = GameState.relic_label(item_id, label)
+	var def: Dictionary = GameState.relic_def(item_id)
+	if not def.is_empty():
+		color = def.get("color", color)
 	add_to_group("collectible")
 	collision_layer = 0
 	collision_mask = 1 << 1

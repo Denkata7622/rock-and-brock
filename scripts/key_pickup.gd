@@ -53,5 +53,6 @@ func _draw() -> void:
 func _on_body_entered(body: Node) -> void:
 	if body.is_in_group("player"):
 		GameState.add_key(key_id)
-		GameState.popup("%s key!" % key_id, global_position + Vector2(0, -12))
+		var key_name := str(GameState.KEY_NAMES.get(key_id, key_id.capitalize()))
+		GameState.popup("%s key!" % key_name, global_position + Vector2(0, -12))
 		queue_free()

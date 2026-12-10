@@ -16,6 +16,7 @@ extends Area2D
 var pressed := false
 var _announced := false
 var _glow := 0.0
+var _audit := 0.0
 
 
 func _ready() -> void:
@@ -31,10 +32,21 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var target := 1.0 if pressed else 0.0
-	if is_equal_approx(_glow, target):
+	if not is_equal_approx(_glow, target):
+		_glow = move_toward(_glow, target, delta * 8.0)
+		queue_redraw()
+	# Safety net: a rock that is rotated, thrown or freed can be moved out of the area
+	# without the engine reporting body_exited. Poll the real overlap so the plate (and
+	# the door it holds open) can never stay lit after the weight is gone.
+	_audit -= delta
+	if _audit > 0.0:
 		return
-	_glow = move_toward(_glow, target, delta * 8.0)
-	queue_redraw()
+	_audit = 0.2
+	var weighted := _is_weighted()
+	if pressed and not weighted:
+		_release()
+	elif not pressed and weighted:
+		_press()
 
 
 func _on_body_entered(body: Node) -> void:
@@ -51,6 +63,9 @@ func _on_body_exited(body: Node) -> void:
 
 
 func _check_release() -> void:
+	# The deferred check can land after a room change removed the plate from the tree.
+	if not is_inside_tree():
+		return
 	if _is_weighted():
 		return
 	_release()
@@ -58,7 +73,7 @@ func _check_release() -> void:
 
 func _is_weighted() -> bool:
 	for body in get_overlapping_bodies():
-		if body == null:
+		if body == null or not is_instance_valid(body):
 			continue
 		if not boulder_only or body.is_in_group("boulder"):
 			return true
@@ -66,7 +81,7 @@ func _is_weighted() -> bool:
 
 
 func _press() -> void:
-	if pressed:
+	if pressed or not is_inside_tree():
 		return
 	pressed = true
 	queue_redraw()
@@ -81,6 +96,8 @@ func _release() -> void:
 		return
 	pressed = false
 	queue_redraw()
+	if not is_inside_tree():
+		return
 	get_tree().call_group("door_" + link_id, "close")
 
 

@@ -7,16 +7,16 @@ const SIDEBAR_W := 160.0
 const BOTTOM_Y := 352.0
 const BOTTOM_H := 98.0
 
-const DialView := preload("res://scripts/dial_view.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
 const InventoryUI := preload("res://scripts/inventory_ui.gd")
-const HotbarUI := preload("res://scripts/hotbar_ui.gd")
 const JournalUI := preload("res://scripts/journal_ui.gd")
 const SettingsMenu := preload("res://scripts/settings_menu.gd")
 const DialWheel := preload("res://scripts/dial_wheel.gd")
+const ItemWheel := preload("res://scripts/item_wheel.gd")
 const HealthBar := preload("res://scripts/health_bar.gd")
 const KeyIcons := preload("res://scripts/key_icons.gd")
 const VendorShop := preload("res://scripts/vendor_shop.gd")
+const NoteReader := preload("res://scripts/note_reader.gd")
 
 var room_title := ""
 var health_bar
@@ -27,8 +27,6 @@ var stamina_fill: ColorRect
 var stamina_label: Label
 var grab_label: Label
 var time_label: Label
-var dial_view
-var hotbar
 var room_time := 0.0
 var boss_box: VBoxContainer
 var boss_label: Label
@@ -39,6 +37,9 @@ var inventory
 var journal
 var settings_menu
 var dial_wheel
+var item_wheel
+var wheel_hint: Label
+var note_reader
 var journal_from_pause := false
 var note_toast: PanelContainer
 var note_label: Label
@@ -192,19 +193,13 @@ func _ready() -> void:
 	add_child(stamina_label)
 
 	grab_label = Label.new()
-	grab_label.position = Vector2(8, 409)
-	grab_label.size = Vector2(230, 20)
+	grab_label.position = Vector2(8, 405)
+	grab_label.size = Vector2(232, 34)
 	grab_label.add_theme_font_size_override("font_size", 8)
 	grab_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	grab_label.modulate = Color(1, 1, 1, 0.5)
 	grab_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(grab_label)
-
-	# rotary dial in the sidebar, outside the map
-	dial_view = DialView.new()
-	dial_view.position = Vector2(712, 360)
-	dial_view.size = Vector2(80, 80)
-	add_child(dial_view)
 
 	# boss bar in the sidebar
 	boss_box = VBoxContainer.new()
@@ -254,11 +249,19 @@ func _ready() -> void:
 	hostiles_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hostiles_label)
 
-	# hotbar in the bottom strip, below the PA/notification band; four slots fit before
-	# the dial readout at x=480
-	hotbar = HotbarUI.new()
-	hotbar.position = Vector2(244, 398)
-	add_child(hotbar)
+	# the old icon hotbar is gone: the C wheel is the hotbar. This line only appears when
+	# a locked wheel item is armed and waiting for a click / Enter.
+	wheel_hint = Label.new()
+	wheel_hint.position = Vector2(244, 397)
+	wheel_hint.size = Vector2(232, 22)
+	wheel_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wheel_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	wheel_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wheel_hint.add_theme_font_size_override("font_size", 9)
+	wheel_hint.add_theme_color_override("font_color", Color(1.0, 0.68, 0.36))
+	wheel_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wheel_hint.visible = false
+	add_child(wheel_hint)
 
 	note_toast = PanelContainer.new()
 	note_toast.position = Vector2(SIDEBAR_X + 8, 28)
@@ -330,6 +333,10 @@ func _ready() -> void:
 	add_child(journal)
 	journal.closed.connect(_on_journal_closed)
 
+	note_reader = NoteReader.new()
+	add_child(note_reader)
+	note_reader.closed.connect(_on_note_closed)
+
 	settings_menu = SettingsMenu.new()
 	add_child(settings_menu)
 	settings_menu.closed.connect(_on_settings_closed)
@@ -340,6 +347,9 @@ func _ready() -> void:
 
 	dial_wheel = DialWheel.new()
 	add_child(dial_wheel)
+
+	item_wheel = ItemWheel.new()
+	add_child(item_wheel)
 
 	GameState.dial_changed.connect(_on_dial)
 	GameState.stamina_changed.connect(_on_stamina)
@@ -385,7 +395,7 @@ func _show_pa() -> void:
 
 func _refresh_hp(animate: bool = true) -> void:
 	health_bar.set_health(GameState.hp, GameState.hp_max(), animate)
-	key_icons.set_counts(GameState.key_counts)
+	key_icons.set_counts(GameState.all_key_counts())
 
 
 func _on_hp(_hp: int, _max_hp: int) -> void:
@@ -406,7 +416,8 @@ func _on_dial(v: int) -> void:
 
 
 func _on_grab_mode(corners: bool) -> void:
-	grab_label.text = "Q: CORNERS + SIDES  [Ctrl]" if corners else "Q: SIDES ONLY  [Ctrl]"
+	grab_label.text = ("Q: CORNERS + SIDES  [Ctrl]\nR: ROTATE ROCK   X: RESTART ROOM"
+		if corners else "Q: SIDES ONLY  [Ctrl]\nR: ROTATE ROCK   X: RESTART ROOM")
 	grab_label.modulate = Color(1.0, 0.85, 0.4, 0.85) if not corners else Color(1, 1, 1, 0.5)
 
 
@@ -524,8 +535,29 @@ func _on_boss(hp: int, max_hp: int, boss_name: String) -> void:
 	boss_bar.value = hp
 
 
-func _on_note(text: String) -> void:
-	_show_toast("Lore note: " + text)
+func _on_note(note_id: String, text: String) -> void:
+	# Picking up a note opens the reading overlay and pauses the world. The same overlay
+	# is used by the Journal, so re-reading later looks identical.
+	_open_note(note_id, text)
+
+
+func _open_note(note_id: String, text: String) -> void:
+	if note_reader == null:
+		return
+	GameState.remote_aim_active = false
+	GameState.wheel_armed_index = -1
+	_ui_paused = true
+	get_tree().paused = true
+	settings_menu.close(true)
+	journal.close(true)
+	pause_menu.close()
+	inventory.close(true)
+	vendor_shop.close(true)
+	note_reader.open(note_id, text)
+
+
+func _on_note_closed() -> void:
+	_close_ui()
 
 
 func _show_toast(text: String) -> void:
@@ -543,8 +575,11 @@ func _show_toast(text: String) -> void:
 func _process(delta: float) -> void:
 	if dial_wheel.visible and not Input.is_action_pressed("power_wheel"):
 		_close_power_wheel()
+	if item_wheel.visible and not Input.is_action_pressed("item_wheel"):
+		_close_item_wheel()
 	if get_tree().paused:
 		remote_hint.visible = false
+		wheel_hint.visible = false
 		return
 	room_time += delta
 	GameState.total_time += delta
@@ -564,20 +599,70 @@ func _process(delta: float) -> void:
 				else "REMOTE: press a direction"
 		else:
 			remote_hint.text = "REMOTE: %.1fs" % GameState.remote_cd
+	_update_wheel_hint()
+
+
+func _update_wheel_hint() -> void:
+	if item_wheel.visible or GameState.wheel_armed_index < 0:
+		wheel_hint.visible = false
+		return
+	var item_id := GameState.wheel_slot_item(GameState.wheel_armed_index)
+	if item_id.is_empty() or not GameState.wheel_item_locked(item_id):
+		GameState.wheel_armed_index = -1
+		wheel_hint.visible = false
+		return
+	wheel_hint.text = "LOCKED  ·  CLICK / ENTER  ·  %s" % \
+		GameState.wheel_item_label(item_id).to_upper()
+	wheel_hint.visible = true
+
+
+func _is_wheel_use_event(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mouse := event as InputEventMouseButton
+		return mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT
+	if event is InputEventKey:
+		var key := event as InputEventKey
+		return key.pressed and not key.echo \
+			and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER
+				or key.physical_keycode == KEY_ENTER
+				or key.physical_keycode == KEY_KP_ENTER)
+	return false
 
 
 func _input(event: InputEvent) -> void:
 	if GameState.cinematic:
+		return
+	if note_reader != null and note_reader.visible:
+		if event.is_action_pressed("pause") or event.is_action_pressed("inventory") \
+				or event.is_action_pressed("journal") or event.is_action_pressed("ui_cancel"):
+			note_reader.close()
+			get_viewport().set_input_as_handled()
 		return
 	if vendor_shop.visible:
 		if event.is_action_pressed("pause") or event.is_action_pressed("inventory"):
 			vendor_shop.close()
 			get_viewport().set_input_as_handled()
 		return
+	if item_wheel.visible:
+		if event.is_action_released("item_wheel"):
+			_close_item_wheel()
+			get_viewport().set_input_as_handled()
+		elif _is_wheel_use_event(event):
+			# Clicking / pressing Enter on a locked sector fires it without having to
+			# release C first; unlocked sectors still wait for the release.
+			_close_item_wheel(true)
+			get_viewport().set_input_as_handled()
+		return
 	if dial_wheel.visible:
 		if event.is_action_released("power_wheel"):
 			_close_power_wheel()
 			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("item_wheel"):
+		if not get_tree().paused and not pause_menu.visible and not inventory.visible \
+				and not journal.visible and not settings_menu.visible and _can_open_ui():
+			_open_item_wheel()
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("power_wheel"):
 		if not get_tree().paused and not pause_menu.visible and not inventory.visible \
@@ -593,7 +678,10 @@ func _input(event: InputEvent) -> void:
 	if journal.visible:
 		if event.is_action_pressed("pause") or event.is_action_pressed("inventory") \
 				or event.is_action_pressed("journal"):
-			journal.close()
+			if journal.reading_note():
+				journal.close_note()
+			else:
+				journal.close()
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause"):
@@ -621,26 +709,16 @@ func _input(event: InputEvent) -> void:
 		return
 	if pause_menu.visible or inventory.visible:
 		return
-	if event.is_action_pressed("hotbar_1"):
-		hotbar.select(0)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("hotbar_2"):
-		hotbar.select(1)
-		GameState.throw_rock(Vector2.ZERO)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("hotbar_3"):
-		hotbar.select(2)
-		GameState.use_bandage()
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("hotbar_4"):
-		hotbar.select(3)
-		GameState.toggle_torch()
+	if GameState.wheel_armed_index >= 0 and _is_wheel_use_event(event):
+		GameState.use_armed_wheel_item()
 		get_viewport().set_input_as_handled()
 
 
 func _can_open_ui() -> bool:
 	if _ui_paused:
 		return true
+	if note_reader != null and note_reader.visible:
+		return false
 	var cam = get_viewport().get_camera_2d()
 	if cam != null and cam.has_method("add_shake") and cam.transitioning:
 		return false
@@ -648,9 +726,10 @@ func _can_open_ui() -> bool:
 
 
 func _open_power_wheel() -> void:
-	if GameState.power_wheel_open:
+	if GameState.power_wheel_open or GameState.item_wheel_open:
 		return
 	GameState.remote_aim_active = false
+	GameState.wheel_armed_index = -1
 	GameState.power_wheel_open = true
 	Engine.time_scale = GameState.GAME_SPEED * 0.25
 	remote_hint.visible = false
@@ -668,9 +747,46 @@ func _close_power_wheel() -> void:
 	dial_wheel.commit()
 
 
+func _open_item_wheel() -> void:
+	if GameState.item_wheel_open or GameState.power_wheel_open:
+		return
+	GameState.remote_aim_active = false
+	GameState.item_wheel_open = true
+	GameState.wheel_armed_index = -1
+	Engine.time_scale = GameState.GAME_SPEED * 0.25
+	remote_hint.visible = false
+	wheel_hint.visible = false
+	item_wheel.size = get_viewport().get_visible_rect().size
+	item_wheel.open()
+	var win := get_window()
+	Input.warp_mouse(Vector2(win.size) / 2.0)
+
+
+func _close_item_wheel(use_locked: bool = false) -> void:
+	if not GameState.item_wheel_open:
+		return
+	if use_locked:
+		# Use a clicked / confirmed locked sector directly instead of arming it for later.
+		var locked_index: int = item_wheel.selected
+		var locked_id := GameState.wheel_slot_item(locked_index)
+		if locked_id.is_empty() or not GameState.wheel_item_locked(locked_id):
+			return               # not locked: keep the wheel open, C release still commits
+		GameState.item_wheel_open = false
+		Engine.time_scale = GameState.GAME_SPEED
+		item_wheel.close()
+		GameState.wheel_selected = locked_index
+		GameState.wheel_armed_index = -1
+		GameState.use_wheel_item(locked_index)
+		return
+	GameState.item_wheel_open = false
+	Engine.time_scale = GameState.GAME_SPEED
+	item_wheel.commit()
+
+
 func _exit_tree() -> void:
-	if GameState.power_wheel_open:
+	if GameState.power_wheel_open or GameState.item_wheel_open:
 		GameState.power_wheel_open = false
+		GameState.item_wheel_open = false
 		Engine.time_scale = GameState.GAME_SPEED
 
 
@@ -682,6 +798,7 @@ func _open_vendor() -> void:
 	if not _can_open_ui():
 		return
 	GameState.remote_aim_active = false
+	GameState.wheel_armed_index = -1
 	_ui_paused = true
 	get_tree().paused = true
 	settings_menu.close(true)
@@ -695,6 +812,7 @@ func _open_pause() -> void:
 	if not _can_open_ui():
 		return
 	GameState.remote_aim_active = false
+	GameState.wheel_armed_index = -1
 	_ui_paused = true
 	get_tree().paused = true
 	settings_menu.close(true)
@@ -707,6 +825,7 @@ func _open_inventory() -> void:
 	if not _can_open_ui():
 		return
 	GameState.remote_aim_active = false
+	GameState.wheel_armed_index = -1
 	_ui_paused = true
 	get_tree().paused = true
 	settings_menu.close(true)
@@ -719,6 +838,7 @@ func _open_journal(from_pause: bool) -> void:
 	if not _can_open_ui():
 		return
 	GameState.remote_aim_active = false
+	GameState.wheel_armed_index = -1
 	_ui_paused = true
 	journal_from_pause = from_pause
 	get_tree().paused = true
@@ -739,6 +859,7 @@ func _open_settings() -> void:
 	if not _can_open_ui():
 		return
 	GameState.remote_aim_active = false
+	GameState.wheel_armed_index = -1
 	_ui_paused = true
 	get_tree().paused = true
 	pause_menu.close()
@@ -758,6 +879,8 @@ func _close_ui() -> void:
 	inventory.close(true)
 	journal.close(true)
 	vendor_shop.close(true)
+	if note_reader != null:
+		note_reader.close(true)
 	if _ui_paused:
 		_ui_paused = false
 		get_tree().paused = false

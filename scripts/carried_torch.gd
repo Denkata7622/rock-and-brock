@@ -1,7 +1,7 @@
 extends Node2D
 # The torch Brock carries in his free hand. It is always visible; the flame only burns
 # while GameState.torch_lit is true. The darkness overlay widens the light pool around the
-# player when this torch is lit (scripts/darkness.gd), and 4 toggles it from the hotbar.
+# player when this torch is lit (scripts/darkness.gd), and the C wheel toggles it.
 
 var lit := true
 var _t := 0.0

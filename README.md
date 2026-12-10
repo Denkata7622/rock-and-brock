@@ -2,37 +2,37 @@
 
 A 12-room puzzle-action game about dragging a cranked-up boulder through a prison.
 
-The game runs at an 800×450 internal resolution and opens in a 1600×900 window (a crisp 2× scale). The 640×352 room is rendered top-left. The bottom-left corner holds a segmented **HP bar** (with the current/max readout inside it) and a **key ring** of coloured key icons with counts; stamina, grab mode, hotbar, **level/XP**, **coins** and the dial readout/gauge run along the bottom where the player already looks. The right sidebar holds the room title, PA/lore messages, **HOSTILES / ROOM CLEAR** gate readout, boss bar and timer. The inventory holds consumables, keys and enemy loot; lore notes, relics and secrets live in the **Journal (L)**. Settings can change the window resolution, fullscreen, VSync, master volume, and screen-shake strength; changes save to `user://settings.cfg`.
+The game runs at an 800×450 internal resolution and opens in a 1600×900 window (a crisp 2× scale). The 640×352 room is rendered top-left. The bottom-left corner holds a segmented **HP bar** (3 base cells, up to 7 with all relics) and a **key ring** of coloured and smuggler-key icons with counts; stamina, grab mode, **level/XP**, **coins** and the dial readout run along the bottom where the player already looks. There is no icon hotbar and no rotary dial gauge: the **C wheel** is the hotbar, and the dial is read as text. The right sidebar holds the room title, PA/lore messages, **HOSTILES / ROOM CLEAR** gate readout, boss bar and timer. The **Inventory (Tab)** holds consumables, keys, enemy loot, jewellery and the relic collection, with a Dark Souls-style character panel for equipping a necklace and two rings. Lore notes and discovered secrets live in the **Journal (L)**, where every note is a clickable page. Picking a note up opens the same reading overlay and pauses the game. Settings can change the window resolution, fullscreen, VSync, master volume, and screen-shake strength; changes save to `user://settings.cfg`.
 
 ## Controls
 
 - **WASD / arrows** — move one tile per tap; hold to run
-- **Q** — grab the boulder (any dial). Dragging and pulling are free: a grabbed rock moves one tile and costs no stamina, whatever the dial is set to. Holding Q auto-grabs the moment the rock is in reach, and catches a boulder mid-slide (including ricochets).
+- **Q** — grab the boulder (any dial). Dragging and pulling are free: a grabbed rock moves one tile and costs no stamina, whatever the dial is set to. Holding Q auto-grabs the moment the rock is in reach, and catches a boulder mid-slide (including ricochets). If a caught rock would stop nose-to-nose with you, it settles one tile back along its slide.
 - **Ctrl** — toggle Q reach between corners + sides (8-way) and sides only (4-way)
-- **Shift / E** — power kick: fixed 2-tile launch and 3 damage, costs 18 stamina. Works from a side or a corner tip, so diagonal kicks are allowed
-- **Hold F** — power dial: slow-motion wheel; release to lock in a strength
+- **R** — rotate the boulder 90° around you, instantly. Pure repositioning: no damage, no stamina, no animation. The turn is applied on whole tiles, so an R tapped while running fires at the end of that step and always orbits the tile you are actually standing on (never one you have already left). The rock lands on a slot you can still grab; if clockwise is blocked it tries the other side, and if both sides are blocked it stays put.
+- **Shift / E** — power kick: fixed 2-tile launch and 3 damage, costs 18 stamina. Works from a side or a corner tip, so diagonal kicks are allowed. A kick also smashes cracked/breakable walls.
+- **Hold F** — power dial: slow-motion wheel; **Up/Down = ±5**, **Left/Right = ∓1**, hover or release to lock in
+- **Hold C** — item wheel (hotbar): six sectors; point at one and release to use it. **Arrow keys** step through the assigned items. Locked sectors only arm the item and wait for a **left click / Enter** (clicking a locked sector while the wheel is open uses it immediately)
 - **T** — remote targeting: press T, then a direction. The boulder moves using the current dial and its stamina cost (10s cooldown); right-click also aims while held
-- **1** — select Remote
-- **2** — throw Rock Jr.
-- **3** — use a bandage
-- **4** — light or put out the carried torch (you start with it; it widens light but lets enemies spot you from farther)
+- **Tab / I** — inventory, where the six wheel sectors are assigned and locked
 - **Esc** — pause
-- **Tab / I** — inventory
 - **L** — journal
-- **R** — restart the room
+- **X** — restart the room
 
 ## Power dial and stamina
 
 There are no crank charges anymore. Hold **F** to slow the game and open the power dial
-wheel. Hover a number with the mouse, or use the movement/arrow keys, then release F to lock
-it in. Higher dials hit **much** harder and unlock more boulder abilities, but cost more
-stamina.
+wheel. Hover a number with the mouse, or use the arrow keys (up/down jump ±5, left/right step
+±1), then release F to lock it in. Higher dials hit **much** harder and unlock more boulder
+abilities, but cost more stamina.
 
-**Stamina capacity grows with the run.** You start room 1 with **20 max stamina**, then gain
-more at each room (20 → 25 → 30 → 35 → 45 → 55 → 65 → 72 → 80 → 88 → 94 → 100). Early rooms
-therefore favour the free grab and the cheap dials; the expensive dials become affordable as
-the run progresses. Every room starts at full stamina, and the HUD, power wheel and inventory
-all show the current cap.
+**Stamina capacity comes from room progression and hidden relics only.** You start room 1
+with **20 max stamina**; the room floor raises the base (20 → 22 → 25 → 28 → 32 → 36 → 42 →
+48 → 54 → 60 → 66 → 72). Every one of the **eight hidden relics** also adds **+3 max
+stamina**, and two of them add more on top. Levelling up no longer grants stamina or max HP:
+it heals 1 HP and refills 20 stamina, then gets out of the way. Accessory necklaces and rings
+can raise the cap further. Every room starts at full stamina, and the HUD, power wheel and
+inventory all show the current cap.
 
 | Dial | Stamina | Damage | Ability | Notes |
 |---|---|---|---|---|
@@ -68,15 +68,17 @@ dial.
 
 Stamina regenerates after a short pause. The **power kick** is separate: it always costs
 18 stamina, ignores the selected dial, always launches the boulder 2 tiles, and deals a flat
-3 damage. Use the dial when you need reach, room control or real damage; use the kick for
-instant positioning or to finish off a weakened enemy when stamina is short.
+3 damage. It also **smashes cracked walls**, so a masonry puzzle can be opened even when the
+dial is too low for a dial-5 push. Use the dial when you need reach, room control or real
+damage; use the kick for instant positioning, breaking a wall, or finishing off a weakened
+enemy when stamina is short.
 
 ## XP, loot and the smuggler
 
-Every enemy you kill grants **XP**. The bottom bar tracks your level; each level-up gives
-**+2 permanent max stamina** for the rest of the run, heals a little, and every second level
-also grants **+1 permanent max HP**. Difficulty modifiers and elite brutes give more XP.
-Levels and XP are saved with the run.
+Every enemy you kill grants **XP**. The bottom bar tracks your level; each level-up heals
+1 HP and restores 20 stamina, but it does **not** raise max stamina or max HP any more. Those
+come from room progression, the eight hidden relics, and the necklaces/rings you equip.
+Difficulty modifiers and elite brutes give more XP. Levels and XP are saved with the run.
 
 Enemies drop **coins** and sometimes random loot: **scrap metal**, **bone charms**,
 **relic shards**, bandages and stamina flasks. Walk over a drop to collect it. The loot
@@ -84,16 +86,45 @@ appears in the backpack and can be **sold** to the **Smuggler** in the Cellar's 
 room (level 8, behind the hidden door opened by the lever in the top-right room). Walk into
 the counter to open the trade window:
 
-- **Buy** — bandages, flasks, coloured keys, and a one-time **Stone Heart** (+1 permanent max HP).
+- **Buy** — bandages, flasks, and **three real smuggler keys**: Bone, Silver and Ember. Each
+  one opens a **hidden locked door** later in the run (the strongbox in the Cellar, the
+  silver vault in the Antechamber, and the ember vault in the Vault). The keys persist
+  between rooms. The smuggler also sells a **Ring of the Miser** (+50% coin drops).
 - **Sell** — scrap, bone charms, relic shards, spare bandages and flasks for coins.
 - **Barter** — item-for-item deals (for example 2 scrap → 1 bandage, or a relic shard →
   20 coins) that work even when you have no coins.
 
 The shop pauses the world. Esc or Tab closes it. The first time you deal with the smuggler
 he unlocks his **ledger**, which lets you sell loot directly from the backpack anywhere in
-the run — so coins and materials found after level 8 are never dead weight. Buying and
-bartering still require the shop. Nothing in the base game requires buying anything: the
-smuggler is an optional sink for the loot you collect.
+the run. Because coins keep dropping after level 8, the smuggler has **hidden subordinates**
+in the Antechamber, the Vault and the Furnace, so late-run coins are never dead weight.
+Buying and bartering still require a shop. Nothing in the base game requires buying anything:
+the smuggler is an optional sink (and the keys are optional secrets).
+
+## Relics, necklaces and rings
+
+The eight hidden relics are spread across levels 2, 4, 5, 7, 8, 9, 10 and 11. Each grants
+**+3 max stamina** and a named power (boulder damage, kick damage, regeneration, a flat
+stamina bonus, a shorter dial-11 exhaustion, a faster remote, a room ward, or a bigger
+stamina bonus). Every **2 relics** also adds +1 permanent max HP, capped at +4: all eight
+relics turn the health bar into its full **7-cell** form. The bar always shows all seven
+cells; the ones above your current cap stay locked and hatched until the relics unlock them.
+
+The late vaults hide **necklaces and rings**; equip one necklace and two rings in the
+Inventory. Its character panel shows a full-figure doll with a necklace slot and two ring
+slots, and the eight relic slots beneath it. Select an accessory in the backpack, then
+click the slot you want it in (or use the Equip button; the quickest free slot is used).
+They stack with relics:
+
+| Jewellery | Slot | Power |
+|---|---|---|
+| Necklace of the Deep | Necklace | +12 max stamina |
+| Necklace of Embers | Necklace | +20% boulder damage |
+| Necklace of the Vigil | Necklace | +35% stamina regeneration |
+| Ring of the Ram | Ring | +2 power-kick damage |
+| Ring of Echoes | Ring | Remote recharges 4s faster |
+| Ring of the Second Wind | Ring | One fatal hit per room leaves you at 1 HP |
+| Ring of the Miser | Ring | +50% coins from enemy drops (sold by the smuggler) |
 
 ## Room clear and the exit
 
@@ -108,11 +139,13 @@ the exit itself, so no door or script can skip it.
 
 Holding **Q** now refreshes the grab every frame: if the rock comes into reach while you
 are running, it snap-grabs on the first possible frame. A ricocheting boulder can also be
-**caught mid-slide** by holding Q next to it — the slide stops, the rock settles on the
-nearest tile, and it becomes a normal grabbed rock. Screen shake uses a smooth
-trauma-style decay instead of per-frame random jitter: light Q bumps are subtle, while
-heavy dial 9/10/11 impacts, kicks, player damage and boss deaths move the camera
-noticeably. The **Screen-shake strength** setting scales all of it.
+**caught mid-slide** by holding Q next to it — the slide stops and the rock settles on the
+nearest tile. If the catch would leave it nose-to-nose with you (for example a ricochet
+coming back down the lane you are standing in), it **settles one tile back along its
+slide** instead of stopping in your hands. Screen shake uses a smooth trauma-style decay
+instead of per-frame random jitter: light Q bumps are subtle, while heavy dial 9/10/11
+impacts, kicks, player damage and boss deaths move the camera noticeably. The
+**Screen-shake strength** setting scales all of it.
 
 ## Settings
 
@@ -135,17 +168,19 @@ Settings apply immediately and are stored in `user://settings.cfg`.
 ## Saves
 
 The run saves itself every time a room starts — one slot, `user://save.cfg`. It stores the
-room you reached, permanent Max-HP pickups, lore notes, collectibles, secrets, items,
-coins, XP/level, purchases from the smuggler, whether the smuggler's ledger is unlocked,
-whether your torch is lit, and which chests are already open. The main menu then shows **Continue (room N of 12)**; **New game** starts
-over. Rooms always begin at full HP, so health is not part of the save. Finishing room 12
-clears the slot. In **Hardcore mode**, dying clears the slot and starts a fresh run at
-room 1.
+room you reached, lore notes, relics, discovered secrets, items, coins, XP/level, purchases
+from the smuggler, equipped jewellery, **persistent smuggler keys**, whether the smuggler's
+ledger is unlocked, whether your torch is lit, and which chests are already open. The main
+menu then shows **Continue (room N of 12)**; **New game** starts over. Rooms always begin at
+full HP, so health is not part of the save. Finishing room 12 clears the slot. In **Hardcore
+mode**, dying clears the slot and starts a fresh run at room 1. Version 1 saves are migrated:
+room, coins, notes, XP and backpack progress are kept, while the redesigned hidden relics,
+secrets and chest flags reset.
 
 ## Darkness
 
 Every room is dimmed by a shader overlay with a soft vignette. Light pools come from the
-player, the player's carried torch (press **4** to light or put it out), and from wall
+player, the player's carried torch (use the **C wheel** to light or put it out), and from wall
 torches (`decor` kind 1, three per room), so rooms read as lit islands in the dark and the
 dial raises a faint red heat in the shade. **A lit torch is also a beacon:** guards and
 tracking turrets spot you from 1.8× farther away, so putting it out is sometimes the safer
@@ -153,35 +188,34 @@ play. Turn the overlay off with **Mood lighting** in Settings for a flat, fully 
 
 ### Difficulty
 
-- **Easy** — 4 HP, weaker enemies (75% HP), slower movement, longer telegraphs, faster stamina recovery.
+- **Easy** — weaker enemies (75% HP), slower movement, longer telegraphs, faster stamina recovery. The HP cap is still 7.
 - **Normal** — the baseline.
 - **Hard** — tougher enemies (140% HP), 20% faster movement, 25% shorter attack cooldowns, 20% shorter telegraphs, 20% shorter invulnerability, and slower stamina recovery. Bishops gain +2 range.
 
 No single enemy hit can remove more than **1 HP**, even from bosses, bishops, charges or
 bolts, so every hit is one readable cell on the health bar.
 
-Difficulty changes to enemy HP apply to newly spawned enemies; player HP, speed, telegraphs, and cooldowns update immediately.
+Difficulty changes to enemy HP apply to newly spawned enemies; player invulnerability, speed, telegraphs, and cooldowns update immediately. The 7-cell HP cap never changes.
 
 ## Content
 
-- 12 levels, including multi-room camera transitions, locked rooms, secret chambers, levers, boulder pressure plates, breakable walls, turrets, a diagonal-sniping bishop enemy, and a final boss.
-- Extra enemies in every room, tuned in `REINFORCEMENTS` in `tools/generate_levels.py`: hunters, ambushers and guards. Normal enemies are now melee/charge only; their old ranged attacks are gone.
-- Elite brutes from room 3 onward: gold aura, larger sprite, always-visible health bar and 14-48 HP. They are normal melee archetypes with a much bigger health pool.
-- **XP levels and enemy loot:** kills grant XP, every level raises max stamina (and every second level raises max HP), and enemies drop coins plus random scrap/bone charms/relic shards. The **Smuggler's Den** vendor sits in the Cellar's secret room with Buy/Sell/Barter tabs.
+- 12 levels built around multi-step puzzles: timed gate runs with permanent return doors, boulder-weighted plates that hold doors open, breakable walls that double as shortcuts (or can be power-kicked), water chokepoints bridged by Rock Jr., hidden wall doors, keyed hidden vaults, and multi-room camera transitions.
+- Hand-placed enemies in every room, tuned in `tools/generate_levels.py`: hunters, ambushers and guards. Normal enemies are melee/charge only; their old ranged attacks are gone.
+- Elite brutes from room 3 onward: gold aura, larger sprite, always-visible health bar and 14–48 HP. They are normal melee archetypes with a much bigger health pool.
+- **XP levels and enemy loot:** kills grant XP, levels heal/refill stamina (no permanent stat growth), and enemies drop coins plus random scrap/bone charms/relic shards. The **Smuggler's Den** vendor sits in the Cellar's secret room with Buy/Sell/Barter tabs; hidden subordinates trade in later rooms.
 - **Exits are sealed until every enemy is dead**, with a HOSTILES/ROOM CLEAR readout in the sidebar.
 - Bishops, turrets and the final boss keep their special ranged patterns; only the normal enemy archetypes lost ranged attacks.
 - Three wall torches per room (`TORCH_SPOTS` in the generator) feeding the darkness overlay.
-- 17 collectible lore notes plus 15 hidden relics, all tracked in the Journal (`L`); relics feed the permanent blessing track.
+- **8 hidden relics** (fewer than before, each with a named power) plus **7 necklaces and rings** with equip slots. Relics grant stamina and feed the permanent HP blessing: every 2 relics adds +1 max HP, capped at **4 bonus cells, for a 7 HP maximum**. Accessories are managed in the Inventory character panel.
 - A gods' PA line in every room: set `pa_speaker` and `pa_line` on a level, and the HUD shows it as a subtitle when the room starts. The table lives in `tools/generate_levels.py` (`PA_LINES`).
-- Discoverable secret rooms and hidden wall doors opened by levers or boulder pressure plates, plus locked vaults opened with coloured keys.
-- Colored keys (gold, red, blue, green) for locked doors.
-- Hotbar: Remote (10s cooldown; moves the boulder with the current dial), Rock Jr. (throw for 1 damage; blocks one projectile while held), Bandage (heal 1), Torch (carried; lights a wide area and draws enemy attention, press 4 or click the slot to toggle).
-- Inventory: holds flasks, keys and enemy loot, shows live HP/stamina/XP/coin/relic/secret stats, and can activate **every** tool — heal, drink, light/extinguish the torch, throw Rock Jr., or arm the remote. Lore notes are no longer mixed into it; they live in the Journal.
-- **Water tiles:** deep water blocks the player and enemy pathing. The boulder can be pushed through it, and a thrown Rock Jr. floats on the surface to form a one-tile bridge for the rest of the room. The Antechamber's optional relic is on a water-locked island.
-- **Pressure-plate vaults:** new boulder-weighted floor plates hold linked doors open. Leave the rock on the plate, walk into the vault.
-- **New hidden/locked rooms:** a plate-sealed strongroom in The Vault, a debtor's cell in Crossroads, and a blue-key vault in The Gauntlet.
-- **Secret caches:** each new vault contains a one-time cache chest (2 bandages, 1 flask, 40 stamina) plus a relic.
-- **Relic blessing:** every 3 relics collected permanently raises max HP (up to +3). The Journal shows progress toward the next blessing.
+- Discoverable secret rooms and hidden wall doors opened by levers or boulder pressure plates, plus **hidden locked doors** opened with the smuggler's Bone/Silver/Ember keys.
+- Colored keys (gold, red, blue, green) for the main-path locked doors; the smuggler now sells keys for hidden doors instead.
+- **C item wheel (hotbar):** hold **C** to open a semi-transparent six-sector donut, point the mouse at a sector and release to use it. The **arrow keys** cycle through the assigned items (empty sectors are skipped). Assign and lock the six sectors in the Inventory: select a usable item in the backpack, then click a wheel sector. Locked sectors only arm the item, so a **left click or Enter** is needed before it fires — handy for bandages and flasks; clicking a locked sector while the wheel is still open fires it right away. Wheel items: Remote (10s cooldown, reduced by relics/rings; moves the boulder with the current dial), Rock Jr. (throw for 1 damage; floats on water as a bridge; blocks one projectile while held), Bandage (heal 1), Torch (carried; lights a wide area and draws enemy attention), and Stamina Flask. The old bottom icon hotbar and the rotary dial gauge are gone.
+- Inventory: holds flasks, keys, enemy loot, jewellery and the relic collection, shows live HP/stamina/XP/coin/relic/secret stats, and can activate **every** tool — heal, drink, light/extinguish the torch, throw Rock Jr., arm the remote. **Drag and drop** moves items between the backpack, wheel and character slots: drag a usable item onto a sector to assign it, drag a sector onto another to swap them, drag a sector to the backpack to clear it, drag a ring/necklace onto a character slot to wear it, and drag worn jewellery back to unequip. Dragging one backpack item onto another reorders the backpack. Its character panel has a necklace slot and two ring slots around a full-figure doll. The **Item wheel** row is the six-sector C-wheel loadout; lock toggles per item. Lore notes live in the Journal.
+- **Water tiles:** deep water blocks the player and enemy pathing. The boulder can be pushed through it, and a thrown Rock Jr. floats on the surface to form a one-tile bridge. Rock Jr. is never lost: walk over the bridge and step off, or use the C wheel near him, to call him back (the bridge clears when he leaves).
+- **Pressure-plate vaults:** boulder-weighted floor plates hold linked doors open. Leave the rock on the plate, walk into the vault — take the rock off and the door closes again (it waits while something stands in the doorway).
+- **Secret caches:** vaults contain one-time cache chests (2 bandages, 1 flask, 40 stamina) plus a relic or a ring/necklace.
+- **Relic blessing:** every 2 relics collected permanently raises max HP (up to +4). The Inventory character panel shows every relic slot and progress toward the next blessing, including the 7 HP cap.
 - Decorative props for level designers: banners, torches, bones, crates, statues, cobwebs, chains, rugs, and pillars. Banners, torches, cobwebs and chains mount to walls automatically.
 
 Levels are generated from `tools/generate_levels.py`; edit that file and re-run it to rebuild `scenes/levels/level_01.tscn` … `level_12.tscn`. Existing lore files are not overwritten. `python tools/preview_levels.py` prints an ASCII map of every room (and its free tiles) for placing objects. To only refresh the PA lines in scenes that already exist, run `python tools/apply_pa_lines.py`.
