@@ -56,7 +56,7 @@ static func draw_loot(canvas: CanvasItem, center: Vector2, item_id: String) -> v
 			canvas.draw_line(center + Vector2(-10, 0), center + Vector2(2, 9), c.lightened(0.15), 2.0)
 			canvas.draw_circle(center + Vector2(7, -8), 2.0, Color(1, 1, 1, 0.3))
 		"bone_charm":
-			# a small bone on a cord
+			# a small soul charm on a cord (icon intentionally unchanged)
 			canvas.draw_line(center + Vector2(-7, -10), center + Vector2(7, -10),
 				Color(0.55, 0.45, 0.32), 1.5)
 			canvas.draw_rect(Rect2(center + Vector2(-3, -8), Vector2(6, 12)), c)

@@ -133,3 +133,15 @@ wall_mounted = true
 position = Vector2(528.0, 304.0)
 kind = 1
 wall_mounted = true
+
+[node name="decor6" parent="." instance=ExtResource("4_decor")]
+position = Vector2(592.0, 48.0)
+kind = 6
+
+[node name="decor7" parent="." instance=ExtResource("4_decor")]
+position = Vector2(48.0, 304.0)
+kind = 7
+
+[node name="decor8" parent="." instance=ExtResource("4_decor")]
+position = Vector2(272.0, 80.0)
+kind = 8

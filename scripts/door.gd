@@ -4,20 +4,35 @@ extends StaticBody2D
 # Closes again if its lever has a Hold Time (waits while something stands in it).
 # needs_key: locked door, opens when the player walks into it holding a matching colour.
 # key_id: gold, red, blue or green. A lever cannot bypass a locked door.
+#
+# The five opening frames are sliced from the free CraftPix door sheet
+# (doors_lever_chest_animation.png, stone-arch wooden door row at y = 96).
+# Frames are 32x32 at x = 0, 32, 64, 96, 128. That row's arch fills the whole
+# tile, so the door does not leave the transparent rows that the shorter
+# y = 32 row has under it. Key doors use the same animation with a colour tint.
 
 @export var link_id := "a"
 @export var needs_key := false
 @export var key_id := "gold"
 
+const OPEN_FRAMES := 5
+
 var opened := false
 var unlocked := false
 var lock_marker: Control
+var _sprite: Sprite2D
+var _frame := 0
+var _frame_tween: Tween
 
 
 func _ready() -> void:
 	add_to_group("door")
 	add_to_group("door_" + link_id)
 	global_position = GameState.snap(global_position)
+	_sprite = get_node_or_null("Sprite2D") as Sprite2D
+	if _sprite != null:
+		_sprite.region_enabled = true
+		_sprite.region_rect = _frame_rect(0)
 	if needs_key:
 		modulate = GameState.KEY_COLORS.get(key_id, Color(1.0, 0.85, 0.3))
 		lock_marker = Panel.new()
@@ -57,7 +72,7 @@ func open() -> void:
 	for c in get_children():
 		if c is CollisionShape2D:
 			c.set_deferred("disabled", true)
-	create_tween().tween_property(self, "modulate:a", 0.25, 0.2)
+	_animate_to(OPEN_FRAMES - 1, 0.24)
 
 
 func close() -> void:
@@ -73,4 +88,23 @@ func close() -> void:
 	for c in get_children():
 		if c is CollisionShape2D:
 			c.set_deferred("disabled", false)
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.2)
+	_animate_to(0, 0.22)
+
+
+func _frame_rect(frame: int) -> Rect2:
+	# y = 96: the full-height stone-arch door row (the y = 32 row is cropped
+	# 5 px short and leaves transparent pixels below the door).
+	return Rect2(frame * 32, 96, 32, 32)
+
+
+func _animate_to(target: int, duration: float) -> void:
+	if _frame_tween != null and _frame_tween.is_valid():
+		_frame_tween.kill()
+	_frame_tween = create_tween()
+	_frame_tween.tween_method(_set_frame, _frame, target, duration)
+
+
+func _set_frame(value: float) -> void:
+	_frame = clampi(roundi(value), 0, OPEN_FRAMES - 1)
+	if _sprite != null:
+		_sprite.region_rect = _frame_rect(_frame)

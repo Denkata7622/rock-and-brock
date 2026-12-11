@@ -1,7 +1,7 @@
-[gd_scene format=3 uid="uid://ce7mvvamo0q6"]
+[gd_scene load_steps=4 format=3 uid="uid://ce7mvvamo0q6"]
 
 [ext_resource type="Script" uid="uid://c7f0kmdw07uy7" path="res://scripts/exit.gd" id="1_uyw7u"]
-[ext_resource type="Texture2D" uid="uid://ca16kgjcua1qi" path="res://icon.svg" id="2_l5n14"]
+[ext_resource type="Texture2D" path="res://assets/free-2d-top-down-pixel-dungeon-asset-pack/PNG/doors_lever_chest_animation.png" id="2_exit"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_0x52n"]
 size = Vector2(24, 24)
@@ -10,9 +10,9 @@ size = Vector2(24, 24)
 script = ExtResource("1_uyw7u")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1637351242]
-modulate = Color(1, 0, 0, 1)
-scale = Vector2(0.25, 0.25)
-texture = ExtResource("2_l5n14")
+texture = ExtResource("2_exit")
+region_enabled = true
+region_rect = Rect2(128, 64, 32, 32)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1311117955]
 shape = SubResource("RectangleShape2D_0x52n")

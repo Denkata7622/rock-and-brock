@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cpamiylrxlfjr"]
 
 [ext_resource type="Script" uid="uid://bch6cso3vxwep" path="res://scripts/enemy.gd" id="1_md0e3"]
-[ext_resource type="Texture2D" uid="uid://ca16kgjcua1qi" path="res://icon.svg" id="2_4ra3w"]
+[ext_resource type="Texture2D" path="res://assets/art/enemies/orc/orc_idle.png" id="2_4ra3w"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_0x52n"]
 size = Vector2(28, 28)
@@ -10,7 +10,8 @@ size = Vector2(28, 28)
 script = ExtResource("1_md0e3")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=595132297]
-scale = Vector2(0.25, 0.25)
+position = Vector2(0, -1)
+hframes = 6
 texture = ExtResource("2_4ra3w")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2115404704]

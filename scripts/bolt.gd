@@ -1,6 +1,6 @@
 extends Node2D
 # Projectile (used by enemies, turrets and bosses). Created in code, no scene needed.
-# Stops at walls and at the BOULDER. Hurts the player.
+# Stops at walls, solid props and the BOULDER. Hurts the player.
 
 var dir := Vector2.RIGHT
 var speed := 150.0
@@ -20,7 +20,13 @@ func _physics_process(delta: float) -> void:
 		return
 	var to := global_position + dir * speed * delta
 	var q := PhysicsRayQueryParameters2D.create(global_position, to, 1)
-	if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+	var hit := get_world_2d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		var b = hit.collider
+		if b is Node:
+			b = b.get_parent()
+		if b != null and b.is_in_group("pot"):
+			b.smash()
 		queue_free()
 		return
 	if GameState.node_at("boulder", to) != null:

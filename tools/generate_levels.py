@@ -65,9 +65,9 @@ LEVELS = [
             O("enemy", 15, 7, mode=1), O("enemy", 15, 2, mode=1),
             O("enemy", 13, 3, mode=1),
             O("note", 3, 2), O("chest", 16, 8, loot=0, amount=8),
-            O("decor", 1, 1, kind=7), O("decor", 18, 8, kind=2),
+            O("decor", 1, 1, kind=2), O("decor", 18, 8, kind=2),
             O("decor", 8, 0, kind=0, wall=True),
-            O("decor", 18, 10, kind=5, wall=True),
+            O("decor", 18, 10, kind=0, wall=True),
         ],
     ),
     dict(
@@ -114,7 +114,7 @@ LEVELS = [
             O("note", 16, 2), O("note", 28, 2),
             O("chest", 24, 8, loot=4, amount=2),
             O("decor", 20, 1, kind=0), O("decor", 38, 9, kind=2),
-            O("decor", 24, 10, kind=6, wall=True),
+            O("decor", 24, 10, kind=0, wall=True),
         ],
     ),
     dict(
@@ -125,8 +125,8 @@ LEVELS = [
         objects=[
             O("player", 5, 7), O("boulder", 7, 5), O("exit", 18, 8),
             O("breakable", 10, 5),
-            O("door", 16, 4, link_id="vault4"),
-            # One plate opens both the main gate and the workshop strongbox.
+            O("breakable", 16, 4),
+            # The plate opens the hidden workshop strongbox.
             O("plate", 4, 4, link_id="vault4"),
             O("hidden_door", 3, 1, link_id="vault4", secret_id="S04",
               secret_name="The sealed workshop"),
@@ -177,7 +177,7 @@ LEVELS = [
             # Water island: bridge (2,9) with Rock Jr. to reach the necklace.
             O("water", 1, 8), O("water", 2, 8), O("water", 2, 9),
             O("accessory", 1, 9, accessory_id="neck_deep"),
-            O("decor", 18, 9, kind=6),
+            O("decor", 18, 9, kind=0),
         ],
     ),
     dict(
@@ -204,7 +204,7 @@ LEVELS = [
             O("secret_cover", 2, 12, secret_id="S07"),
             O("collectible", 2, 11, item_id="R04", label="Sable Pearl"),
             O("chest", 1, 12, loot=6, amount=1),
-            O("decor", 1, 20, kind=7), O("decor", 38, 20, kind=4),
+            O("decor", 1, 20, kind=2), O("decor", 38, 20, kind=4),
         ],
     ),
     dict(
@@ -232,7 +232,7 @@ LEVELS = [
             O("secret_cover", 21, 17, secret_id="S08B"),
             O("accessory", 21, 16, accessory_id="ring_echo"),
             O("chest", 36, 16, loot=6, amount=1),
-            O("decor", 24, 15, kind=3), O("decor", 36, 18, kind=5),
+            O("decor", 24, 15, kind=3), O("decor", 36, 18, kind=0),
         ],
     ),
     dict(
@@ -311,7 +311,7 @@ LEVELS = [
             O("secret_cover", 37, 8, secret_id="S10C"),
             O("secret_cover", 34, 9, secret_id="S10C"),
             O("vendor", 36, 8, vendor_name="The Quartermaster", subordinate=True),
-            O("decor", 1, 2, kind=7), O("decor", 3, 3, kind=4),
+            O("decor", 1, 2, kind=2), O("decor", 3, 3, kind=4),
         ],
     ),
     dict(
@@ -337,7 +337,7 @@ LEVELS = [
             O("note", 18, 8), O("chest", 2, 2, loot=4, amount=2),
             O("chest", 17, 9, loot=6, amount=1),
             O("chest", 14, 8, loot=5, amount=1),
-            O("decor", 18, 9, kind=6),
+            O("decor", 18, 9, kind=0),
         ],
     ),
     dict(
@@ -347,7 +347,7 @@ LEVELS = [
         objects=[
             O("player", 3, 7), O("boulder", 5, 7), O("exit", 16, 1, require_clear=True),
             O("boss", 14, 4, boss_hp=60),
-            O("turret", 4, 2, mode=1), O("turret", 16, 8, mode=1),
+            O("turret", 4, 1, mode=1), O("turret", 16, 8, mode=1),
             O("note", 3, 8),
             # The last hidden subordinate, behind the furnace's wall.
             O("lever", 2, 8, link_id="final12"),
@@ -356,7 +356,7 @@ LEVELS = [
             O("secret_cover", 2, 2, secret_id="S12"),
             O("vendor", 1, 2, vendor_name="The Quartermaster's Girl", subordinate=True),
             O("chest", 1, 1, loot=6, amount=1),
-            O("decor", 18, 1, kind=5),
+            O("decor", 18, 1, kind=0),
         ],
     ),
 ]
@@ -390,8 +390,8 @@ REINFORCEMENTS = {}
 # wall-mounted decor so they snap onto the wall face above/below them.
 TORCH_SPOTS = [(3, 1), (16, 1), (3, 9), (16, 9), (9, 1), (9, 9), (12, 1), (12, 9)]
 
-# Decor kinds that hang on a wall by default: banner, torch, cobweb, chains.
-WALL_KINDS = {0, 1, 5, 6}
+# Decor kinds that hang on a wall by default: shield and torch.
+WALL_KINDS = {0, 1}
 
 META = {
     "player": ("PackedScene", "res://scenes/player.tscn", "Player"),
@@ -504,6 +504,80 @@ def add_torches(lv, walls, w, h):
                 placed += 1
 
 
+# Free CraftPix dungeon-pack dressing. The pack's wall faces and floor are not used
+# (the walls use another projection and the game keeps its original checkerboard).
+# Solid props are crates, barrels, pots and clay pots. They are only placed against a wall
+# and never beside a door, lever, plate, chest, secret or the player/boulder.
+# Gold piles and rubble are floor dressing and stay walk-through.
+PACK_SOLID_PROPS = [5, 6, 7, 3]
+PACK_FLOOR_PROPS = [8]
+WALL_EDGE_SPOTS = [
+    (1, 1), (18, 1), (1, 9), (18, 9),
+    (1, 5), (18, 5),
+    (5, 1), (14, 1), (5, 9), (14, 9),
+]
+FLOOR_SPOTS = [
+    (8, 2), (11, 2), (8, 8), (11, 8),
+    (6, 3), (13, 3), (6, 7), (13, 7),
+]
+KEY_ADJACENT_TYPES = {
+    "player", "boulder", "exit", "door", "breakable", "hidden_door",
+    "secret_cover", "plate", "lever", "chest", "key", "collectible",
+    "accessory", "vendor", "boss", "note", "water",
+}
+
+
+def add_pack_dressing(lv, walls, w, h):
+    """Scatter a few pack props in every room, deterministically and safely."""
+    occupied = {(ob["x"], ob["y"]) for ob in lv["objects"]}
+    blocked = set()
+    for ob in lv["objects"]:
+        if ob["t"] not in KEY_ADJACENT_TYPES:
+            continue
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                blocked.add((ob["x"] + dx, ob["y"] + dy))
+
+    def free(x, y):
+        return (0 <= x < w and 0 <= y < h and (x, y) not in walls
+                and (x, y) not in occupied)
+
+    def near_wall(x, y):
+        return any((x + dx, y + dy) in walls for dx, dy in
+                   ((1, 0), (-1, 0), (0, 1), (0, -1)))
+
+    rx, ry = lv["rooms"]
+    level_hash = sum(ord(c) for c in lv["file"])
+    for room_y in range(ry):
+        for room_x in range(rx):
+            ox, oy = room_x * 20, room_y * 11
+            room_index = room_y * rx + room_x
+
+            # Two solid props, always against a wall and away from anything interactive.
+            for i in range(2):
+                kind = PACK_SOLID_PROPS[(level_hash + room_index + i) % len(PACK_SOLID_PROPS)]
+                for j in range(len(WALL_EDGE_SPOTS)):
+                    dx, dy = WALL_EDGE_SPOTS[(room_index * 2 + i + j) % len(WALL_EDGE_SPOTS)]
+                    x, y = ox + dx, oy + dy
+                    if not free(x, y) or not near_wall(x, y) or (x, y) in blocked:
+                        continue
+                    lv["objects"].append(O("decor", x, y, kind=kind))
+                    occupied.add((x, y))
+                    break
+
+            # One non-colliding floor prop in the open part of the room.
+            for i in range(1):
+                kind = PACK_FLOOR_PROPS[(level_hash + room_index * 2 + i) % len(PACK_FLOOR_PROPS)]
+                for j in range(len(FLOOR_SPOTS)):
+                    dx, dy = FLOOR_SPOTS[(room_index * 2 + i + j) % len(FLOOR_SPOTS)]
+                    x, y = ox + dx, oy + dy
+                    if not free(x, y):
+                        continue
+                    lv["objects"].append(O("decor", x, y, kind=kind))
+                    occupied.add((x, y))
+                    break
+
+
 def tile_data(walls):
     data = bytearray(b"\x00\x00")
     for x, y in sorted(walls, key=lambda p: (p[1], p[0])):
@@ -599,6 +673,9 @@ def write_level(lv, note_index):
     if not lv.get("_torched"):
         add_torches(lv, walls, w, h)
         lv["_torched"] = True
+    if not lv.get("_dressed"):
+        add_pack_dressing(lv, walls, w, h)
+        lv["_dressed"] = True
     errs = validate(lv, walls, w, h)
     if errs:
         raise SystemExit(f"level {lv['file']} invalid:\n  " + "\n  ".join(errs))

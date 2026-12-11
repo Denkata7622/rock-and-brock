@@ -109,3 +109,15 @@ wall_mounted = true
 
 [node name="breakable2" parent="." unique_id=443061489 instance=ExtResource("1_breakable")]
 position = Vector2(528, 144)
+
+[node name="decor5" parent="." instance=ExtResource("5_decor")]
+position = Vector2(592.0, 48.0)
+kind = 5
+
+[node name="decor6" parent="." instance=ExtResource("5_decor")]
+position = Vector2(48.0, 176.0)
+kind = 6
+
+[node name="decor7" parent="." instance=ExtResource("5_decor")]
+position = Vector2(272.0, 80.0)
+kind = 8

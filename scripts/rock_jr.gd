@@ -43,7 +43,13 @@ func _process(delta: float) -> void:
 			_land(true)
 			return
 		var q := PhysicsRayQueryParameters2D.create(global_position, to, 1 | 4)
-		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+		var hit := get_world_2d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var b = hit.collider
+			if b is Node:
+				b = b.get_parent()
+			if b != null and b.is_in_group("pot"):
+				b.smash()
 			_land()
 			return
 		for e in get_tree().get_nodes_in_group("enemy"):

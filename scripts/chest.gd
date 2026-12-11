@@ -9,6 +9,8 @@ extends StaticBody2D
 #   FLASK    +amount stamina flasks (restore stamina)
 #   CACHE    secret-room payout: 2 bandages + 1 flask + 40 stamina. One-time per run.
 # Hide chests behind breakable walls, doors and enemies to reward exploring.
+#
+# Art: closed/open chest components from the free CraftPix Tiled object atlas.
 
 enum Loot { STAMINA, HEAL, KEY, MAX_HP, BANDAGE, FLASK, CACHE }
 
@@ -16,11 +18,16 @@ enum Loot { STAMINA, HEAL, KEY, MAX_HP, BANDAGE, FLASK, CACHE }
 @export var amount := 2
 
 var opened := false
+var _sprite: Sprite2D
 
 
 func _ready() -> void:
 	add_to_group("chest")
 	global_position = GameState.snap(global_position)
+	_sprite = get_node_or_null("Sprite2D") as Sprite2D
+	if _sprite != null:
+		_sprite.region_enabled = true
+		_sprite.region_rect = Rect2(0, 128, 32, 32)
 	if (loot == Loot.MAX_HP or loot == Loot.CACHE) and GameState.opened_chests.has(_id()):
 		opened = true
 		_show_open()
@@ -66,10 +73,15 @@ func open() -> void:
 
 
 func _show_open() -> void:
-	modulate = Color(0.55, 0.55, 0.55)
+	if _sprite != null:
+		# The open frame shows the lid up and the cache glowing inside.
+		_sprite.region_rect = Rect2(64, 128, 32, 32)
 	for c in get_children():
 		if c is CollisionShape2D:
 			c.set_deferred("disabled", true)
+	var tw := create_tween()
+	tw.tween_property(self, "scale", Vector2(1.08, 1.08), 0.06)
+	tw.tween_property(self, "scale", Vector2.ONE, 0.10)
 
 
 func _popup(text: String) -> void:

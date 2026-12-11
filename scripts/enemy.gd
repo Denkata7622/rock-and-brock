@@ -20,6 +20,10 @@ extends CharacterBody2D
 # Elite enemies use the same script with `elite = true`: bigger sprite, gold aura,
 # always-visible health bar and a much larger HP pool. They are melee-only too.
 # Enemy movement speed is static otherwise: the dial never speeds enemies up.
+#
+# SPRITES: the Orc strips in assets/art/enemies/orc/ (built by tools/build_enemy_art.py)
+# are played on the scene's Sprite2D: idle, walk, attack01/attack02, hurt and death.
+# The sprite is mirrored for left/right movement and stays on the tile's ground line.
 
 enum Mode { PATROL, HUNTER, AMBUSH, GUARD }
 enum Attack { NONE, MELEE, CHARGE }
@@ -30,6 +34,24 @@ const BoltScript := preload("res://scripts/bolt.gd")
 const BlastScript := preload("res://scripts/blast.gd")
 const KeyPickupScript := preload("res://scripts/key_pickup.gd")
 const LootPickupScript := preload("res://scripts/loot_pickup.gd")
+
+# Orc animation strips built by tools/build_enemy_art.py. Each frame is a cell
+# from a single horizontal strip (Sprite2D hframes), so the script only has to
+# swap the texture and step sprite.frame.
+const ENEMY_ART_DIR := "res://assets/art/enemies/orc/"
+const ENEMY_ANIMS := {
+	"idle": {"file": "orc_idle.png", "frames": 6, "fps": 6.0, "loop": true},
+	"walk": {"file": "orc_walk.png", "frames": 8, "fps": 10.0, "loop": true},
+	"attack01": {"file": "orc_attack01.png", "frames": 6, "fps": 12.0, "loop": false},
+	"attack02": {"file": "orc_attack02.png", "frames": 6, "fps": 10.0, "loop": false},
+	"hurt": {"file": "orc_hurt.png", "frames": 4, "fps": 12.0, "loop": false},
+	"death": {"file": "orc_death.png", "frames": 4, "fps": 8.0, "loop": false},
+}
+# Geometry shared with tools/build_enemy_art.py (all measurements are in the
+# generated 80x70 cell, which already includes the 2x pixel scale).
+const ART_CELL_H := 70.0
+const ART_FEET_Y := 50.0
+const ART_GROUND_Y := 14.0      # bottom of the 28x28 collision box
 
 @export var mode: Mode = Mode.PATROL
 @export var attack: Attack = Attack.NONE
@@ -69,6 +91,16 @@ var bar_y := -24.0                       # health bar height (boss moves it up)
 var move_tween: Tween
 var slow_time := 0.0                     # bone breaker debuff: 0.8 = 20% slower
 var slow_mult := 1.0
+var sprite: Sprite2D
+var art_loaded := false
+var anim := "idle"
+var anim_time := 0.0
+var anim_frames := 1
+var anim_fps := 6.0
+var anim_loop := true
+var anim_done := false
+var walk_grace := 0.0
+var _anim_textures := {}
 
 
 func _ready() -> void:
@@ -90,15 +122,118 @@ func _ready() -> void:
 			base_color = Color(0.8, 0.5, 1.0)
 		Mode.GUARD:
 			base_color = Color(1.0, 0.85, 0.4)
+	_setup_sprite()
+	if art_loaded:
+		# The placeholder icon was flat green, so the old archetype tints were very
+		# strong. Soften them on the detailed pixel art: the hue still marks the
+		# archetype, but the orc keeps enough brightness to read in the dark rooms.
+		base_color = base_color.lerp(Color.WHITE, 0.3)
 	if elite:
 		base_color = base_color.lerp(Color(1.0, 0.78, 0.32), 0.65)
 		bar_y = -32.0
 		stamina_on_kill = maxf(stamina_on_kill, 0.45)
-		var sprite := get_node_or_null("Sprite2D") as Sprite2D
 		if sprite != null:
-			sprite.scale *= 1.35
-			sprite.position.y = -3.0
+			if art_loaded:
+				_fit_sprite_scale(1.3)
+			else:
+				sprite.scale *= 1.35
+				sprite.position.y = -3.0
 	modulate = base_color
+
+
+# ---------- sprite animation ----------
+
+func _setup_sprite() -> void:
+	sprite = get_node_or_null("Sprite2D") as Sprite2D
+	if sprite == null:
+		return
+	var idle_tex := _anim_texture("idle")
+	if idle_tex == null:
+		return                  # keep the scene's placeholder texture
+	art_loaded = true
+	_play_anim("idle", true)
+	_fit_sprite_scale(1.0)
+	_face(direction)
+
+
+func _anim_texture(name: String) -> Texture2D:
+	if _anim_textures.has(name):
+		return _anim_textures[name]
+	var tex: Texture2D = null
+	if ENEMY_ANIMS.has(name):
+		var path := ENEMY_ART_DIR + str(ENEMY_ANIMS[name]["file"])
+		if ResourceLoader.exists(path):
+			tex = load(path) as Texture2D
+	_anim_textures[name] = tex
+	return tex
+
+
+func _play_anim(name: String, restart := false) -> void:
+	if not art_loaded or sprite == null:
+		return
+	if name == anim and not restart:
+		return
+	var cfg: Dictionary = ENEMY_ANIMS.get(name, ENEMY_ANIMS["idle"])
+	var tex := _anim_texture(name)
+	if tex == null:
+		if name != "idle":
+			_play_anim("idle", true)
+		return
+	anim = name
+	anim_time = 0.0
+	anim_frames = int(cfg["frames"])
+	anim_fps = float(cfg["fps"])
+	anim_loop = bool(cfg["loop"])
+	anim_done = false
+	sprite.texture = tex
+	sprite.hframes = anim_frames
+	sprite.vframes = 1
+	sprite.frame = 0
+
+
+func _default_anim() -> String:
+	return "walk" if moving else "idle"
+
+
+func _animate(delta: float) -> void:
+	if not art_loaded or sprite == null:
+		return
+	anim_time += delta
+	var step := int(anim_time * anim_fps)
+	if anim_loop:
+		sprite.frame = step % anim_frames
+		return
+	if step >= anim_frames:
+		sprite.frame = anim_frames - 1
+		if not anim_done:
+			anim_done = true
+			if anim == "hurt":
+				_play_anim(_default_anim())
+	else:
+		sprite.frame = step
+
+
+func _face(dir: Vector2) -> void:
+	if not art_loaded or sprite == null:
+		return
+	if absf(dir.x) > 0.01:
+		sprite.flip_h = dir.x < 0.0
+
+
+func _fit_sprite_scale(k: float) -> void:
+	if sprite == null:
+		return
+	sprite.scale = Vector2.ONE * k
+	if art_loaded:
+		# Keep the orc's feet on the ground line when the visual size changes.
+		sprite.position.y = ART_GROUND_Y - (ART_FEET_Y - ART_CELL_H * 0.5) * k
+
+
+func _fit_sprite_width(width: float) -> void:
+	if sprite == null or sprite.texture == null:
+		return
+	var frame_w := sprite.texture.get_width() / float(maxi(sprite.hframes, 1))
+	_fit_sprite_scale(width / frame_w)
 
 
 func _tick(_delta: float) -> void:
@@ -107,7 +242,12 @@ func _tick(_delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not alive:
+		_animate(delta)          # let the death animation finish after removal
 		return
+	_animate(delta)
+	walk_grace = maxf(walk_grace - delta, 0.0)
+	if walk_grace <= 0.0 and not moving and anim == "walk" and state == State.IDLE:
+		_play_anim("idle")
 	# only the room the player is in is active (the camera shows one room at a time)
 	var p = get_tree().get_first_node_in_group("player")
 	var ppos: Vector2 = p.step_target if (p != null and p.moving) else (p.global_position if p != null else Vector2.ZERO)
@@ -172,6 +312,7 @@ func take_damage(n: int) -> void:
 		return
 	modulate = Color(3, 3, 3)
 	create_tween().tween_property(self, "modulate", base_color, 0.2)
+	_play_anim("hurt", true)
 	if stuns:
 		stun = maxf(stun, 0.3)
 		state = State.IDLE            # a hit interrupts the attack
@@ -203,9 +344,16 @@ func die() -> void:
 		move_tween.kill()
 	if randf() < stamina_on_kill:
 		GameState.add_stamina(12.0)
-	var tw := create_tween()
-	tw.tween_property(self, "scale", Vector2.ZERO, 0.15)
-	tw.finished.connect(queue_free)
+	if art_loaded:
+		_play_anim("death", true)
+		var tw := create_tween()
+		tw.tween_interval(0.55)            # four death frames at 8 fps
+		tw.tween_property(self, "modulate:a", 0.0, 0.25)
+		tw.finished.connect(queue_free)
+	else:
+		var tw := create_tween()
+		tw.tween_property(self, "scale", Vector2.ZERO, 0.15)
+		tw.finished.connect(queue_free)
 
 
 func _xp_value() -> int:
@@ -256,6 +404,8 @@ func _drop_key() -> void:
 
 
 func _draw() -> void:
+	if not alive:
+		return
 	if mode == Mode.GUARD and alert > 0.0:
 		# "!" tell: this guard has spotted you (a lit torch makes that happen much sooner)
 		draw_string(ThemeDB.fallback_font, Vector2(-2, bar_y - 6), "!",
@@ -319,6 +469,8 @@ func _try_start_attack() -> bool:
 	state = State.WINDUP
 	attack_timer = telegraph * Settings.telegraph_mult()
 	modulate = Color(1.0, 0.35, 0.35)
+	_face(attack_dir)
+	_play_anim("attack01" if attack == Attack.MELEE else "attack02", true)
 	queue_redraw()
 	return true
 
@@ -337,7 +489,7 @@ func _execute_attack() -> void:
 			dash_left = 8
 			cooldown = 0.0                # real cooldown starts when the dash ends
 		_:
-			pass                          # MELEE: the blast is already placed
+			_play_anim("idle")            # MELEE: the blast is already placed
 
 
 func _dash_step() -> void:
@@ -368,6 +520,7 @@ func _dash_step() -> void:
 	dash_left -= 1
 	moving = true
 	GameState.claim_tile(to_tile, self)
+	_face(attack_dir)
 	move_tween = create_tween()
 	var dash_time := 0.05 if slow_time <= 0.0 else 0.05 / slow_mult
 	move_tween.tween_property(self, "global_position", global_position + attack_dir * tile, dash_time)
@@ -379,6 +532,7 @@ func _end_dash(stun_time: float) -> void:
 	stun = stun_time
 	cooldown = attack_cooldown * Settings.cooldown_mult()
 	modulate = base_color
+	_play_anim("idle")
 
 
 func _blast(pos: Vector2, delay: float, radius: float, dmg: int, color: Color) -> void:
@@ -474,6 +628,8 @@ func _step(dir: Vector2) -> void:
 	if slow_time > 0.0:
 		t /= slow_mult
 	moving = true
+	_face(dir)
+	_play_anim("walk")
 	move_tween = create_tween()
 	move_tween.tween_property(self, "global_position", global_position + dir * GameState.TILE, t)
 	move_tween.finished.connect(_finish_step.bind(from_tile))
@@ -482,6 +638,10 @@ func _step(dir: Vector2) -> void:
 func _finish_step(from_tile: Vector2i) -> void:
 	moving = false
 	GameState.release_tile(from_tile, self)
+	if alive and state == State.IDLE:
+		# Keep the walk cycle running between consecutive tiles; if the enemy
+		# stops for a moment, _physics_process drops back to idle.
+		walk_grace = 0.12
 
 
 # ---------- smarts ----------

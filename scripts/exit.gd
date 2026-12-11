@@ -8,6 +8,7 @@ extends Area2D
 
 var done := false
 var hint_cd := 0.0
+var _t := 0.0
 
 
 func _ready() -> void:
@@ -18,6 +19,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_t += delta
+	queue_redraw()
 	if done:
 		return
 	hint_cd = maxf(hint_cd - delta, 0.0)
@@ -32,6 +35,15 @@ func _process(delta: float) -> void:
 	# The room just became clear while the player was already standing on the exit.
 	if _player_standing():
 		_try_advance()
+
+
+func _draw() -> void:
+	# A warm portal behind the pack's open stone arch. The exit is a way out, not a
+	# wall, so it gets a soft beacon even when it is sealed.
+	var pulse := 0.5 + 0.5 * sin(_t * 3.2)
+	var col := Color(1.0, 0.42, 0.12, 0.10 + 0.06 * pulse)
+	draw_circle(Vector2.ZERO, 22.0 + pulse * 3.0, col)
+	draw_arc(Vector2.ZERO, 15.0, 0.0, TAU, 24, Color(1.0, 0.72, 0.35, 0.18), 1.5)
 
 
 func _on_body_entered(body: Node) -> void:

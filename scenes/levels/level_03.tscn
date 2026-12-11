@@ -129,7 +129,7 @@ kind = 2
 
 [node name="decor3" parent="." instance=ExtResource("4_decor")]
 position = Vector2(784.0, 336.0)
-kind = 6
+kind = 0
 wall_mounted = true
 
 [node name="decor4" parent="." instance=ExtResource("4_decor")]
@@ -161,3 +161,27 @@ wall_mounted = true
 position = Vector2(1168.0, 304.0)
 kind = 1
 wall_mounted = true
+
+[node name="decor10" parent="." instance=ExtResource("4_decor")]
+position = Vector2(48.0, 48.0)
+kind = 3
+
+[node name="decor11" parent="." instance=ExtResource("4_decor")]
+position = Vector2(592.0, 48.0)
+kind = 5
+
+[node name="decor12" parent="." instance=ExtResource("4_decor")]
+position = Vector2(272.0, 80.0)
+kind = 8
+
+[node name="decor13" parent="." instance=ExtResource("4_decor")]
+position = Vector2(1232.0, 176.0)
+kind = 5
+
+[node name="decor14" parent="." instance=ExtResource("4_decor")]
+position = Vector2(816.0, 48.0)
+kind = 6
+
+[node name="decor15" parent="." instance=ExtResource("4_decor")]
+position = Vector2(912.0, 272.0)
+kind = 8

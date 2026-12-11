@@ -84,13 +84,47 @@ func _gui_input(event: InputEvent) -> void:
 func _get_drag_data(_at_position: Vector2) -> Variant:
 	if kind.is_empty() or inventory == null:
 		return null
-	var preview = duplicate()
-	preview.size = size
-	preview.custom_minimum_size = size
-	preview.modulate = Color(1, 1, 1, 0.85)
-	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var preview = _make_drag_preview()
 	set_drag_preview(preview)
 	return {"source": self}
+
+
+# Build a real slot with the same contents as this one and hang it under the cursor, so
+# the icon itself is what the player drags around (Minecraft style).
+func _make_drag_preview() -> Control:
+	var slot_size := size if size.x > 0.0 and size.y > 0.0 else Vector2(40, 40)
+	var preview := Control.new()
+	preview.custom_minimum_size = slot_size
+	preview.size = slot_size
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var ghost = get_script().new()
+	ghost.custom_minimum_size = slot_size
+	ghost.size = slot_size
+	ghost.position = -slot_size * 0.5   # centre the icon on the cursor
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ghost.kind = kind
+	ghost.item_id = item_id
+	ghost.count = count
+	ghost.note_text = note_text
+	ghost.equip_key = equip_key
+	ghost.placeholder = placeholder
+	ghost.hotkey = hotkey
+	ghost.item_lit = item_lit
+	ghost.locked = locked
+	ghost.cooldown_ratio = cooldown_ratio
+	ghost.cooldown_text = cooldown_text
+	ghost.modulate = Color(1, 1, 1, 0.92)
+	ghost.queue_redraw()
+	# ItemSlot._ready() runs when the engine puts the preview in the tree; keep the ghost
+	# transparent to the mouse and at the source slot's size.
+	ghost.ready.connect(func():
+		ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ghost.custom_minimum_size = slot_size
+		ghost.size = slot_size
+	)
+	preview.add_child(ghost)
+	return preview
 
 
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
@@ -125,11 +159,16 @@ func _draw() -> void:
 	if kind.is_empty() and placeholder != "":
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 3), placeholder,
 			HORIZONTAL_ALIGNMENT_CENTER, size.x, 8, Color(1, 1, 1, 0.3))
-	var art_id := item_id if kind == "key" else kind
-	if kind == "key":
-		art_id = "key_" + item_id
-	elif kind == "loot":
-		art_id = item_id
+	var art_id := kind
+	match kind:
+		"key":
+			art_id = "key_" + item_id
+		"loot", "consumable":
+			art_id = item_id
+		"torch":
+			art_id = "torch" if item_lit else "torch_unlit"
+		"relic":
+			art_id = "relic_" + item_id
 	var tex := Art.item_texture(art_id)
 	if tex != null:
 		draw_texture_rect(tex, Rect2(center - Vector2(13, 13), Vector2(26, 26)), false)

@@ -12,7 +12,7 @@ extends "res://scripts/enemy.gd"
 
 @export var boss_name := "THE FURNACE"
 @export var boss_hp := 60
-@export var visual_size := 64.0   # sprite is drawn this many pixels wide; hitbox stays 1 tile
+@export var visual_size := 128.0  # orc frame is drawn this wide; hitbox stays 1 tile
 
 var phase := 1
 var attack_clock := 2.5
@@ -32,15 +32,15 @@ func _ready() -> void:
 	super._ready()
 	attack_clock = 2.5 * Settings.cooldown_mult()
 	base_color = Color(1.0, 0.6, 0.3)
+	if art_loaded:
+		base_color = base_color.lerp(Color.WHITE, 0.3)
 	modulate = base_color
 	_apply_visuals()
 	GameState.boss_changed.emit(hp, max_hp, boss_name)
 
 
 func _apply_visuals() -> void:
-	var s := get_node_or_null("Sprite2D") as Sprite2D
-	if s and s.texture:
-		s.scale = Vector2.ONE * (visual_size / float(s.texture.get_width()))
+	_fit_sprite_width(visual_size)
 	for c in get_children():
 		if c is CollisionShape2D:
 			c.scale = Vector2.ONE

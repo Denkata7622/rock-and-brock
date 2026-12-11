@@ -47,6 +47,8 @@ func _draw() -> void:
 	var o := Vector2(0, bob)
 	var tex := Art.item_texture("collectible")
 	if tex == null:
+		tex = Art.item_texture("relic_" + item_id)
+	if tex == null:
 		tex = Art.item_texture(item_id)
 	if tex != null:
 		draw_texture_rect(tex, Rect2(o - Vector2(14, 14), Vector2(28, 28)), false)

@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bqs7amkite428"]
 
-[ext_resource type="Script" path="res://scripts/decor.gd" id="1_decor"]
+[ext_resource type="Script" uid="uid://b1ue7wvch0ur1" path="res://scripts/decor.gd" id="1_decor"]
 
-[node name="Decor" type="Node2D"]
+[node name="Decor" type="Node2D" unique_id=206969170]
+z_index = -1
 script = ExtResource("1_decor")
+wall_mounted = false

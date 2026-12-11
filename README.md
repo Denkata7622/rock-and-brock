@@ -2,7 +2,7 @@
 
 A 12-room puzzle-action game about dragging a cranked-up boulder through a prison.
 
-The game runs at an 800×450 internal resolution and opens in a 1600×900 window (a crisp 2× scale). The 640×352 room is rendered top-left. The bottom-left corner holds a segmented **HP bar** (3 base cells, up to 7 with all relics) and a **key ring** of coloured and smuggler-key icons with counts; stamina, grab mode, **level/XP**, **coins** and the dial readout run along the bottom where the player already looks. There is no icon hotbar and no rotary dial gauge: the **C wheel** is the hotbar, and the dial is read as text. The right sidebar holds the room title, PA/lore messages, **HOSTILES / ROOM CLEAR** gate readout, boss bar and timer. The **Inventory (Tab)** holds consumables, keys, enemy loot, jewellery and the relic collection, with a Dark Souls-style character panel for equipping a necklace and two rings. Lore notes and discovered secrets live in the **Journal (L)**, where every note is a clickable page. Picking a note up opens the same reading overlay and pauses the game. Settings can change the window resolution, fullscreen, VSync, master volume, and screen-shake strength; changes save to `user://settings.cfg`.
+The game runs at an 800×450 internal resolution and opens in a 1600×900 window (a crisp 2× scale). The 640×352 room is rendered top-left. The bottom-left corner holds a segmented **HP bar** (3 base cells, up to 7 with all relics) and a **key ring** of coloured and smuggler-key icons with counts; stamina, grab mode, **level/XP**, **coins** and the dial readout run along the bottom where the player already looks. There is no icon hotbar and no rotary dial gauge: the **C wheel** is the hotbar, and the dial is read as text. The right sidebar holds the room title, PA/lore messages, **HOSTILES / ROOM CLEAR** gate readout, boss bar and timer. The **Inventory (Tab)** holds consumables, keys, enemy loot, jewellery and the relic collection, with a Dark Souls-style character panel for equipping a necklace and two rings. Lore notes and discovered secrets live in the **Journal (L)**, where every note is a clickable page. Picking a note up opens the same reading overlay and pauses the game. Settings can change the window resolution, fullscreen, VSync, difficulty, master volume, and screen-shake strength; changes save to `user://settings.cfg`.
 
 ## Controls
 
@@ -14,7 +14,7 @@ The game runs at an 800×450 internal resolution and opens in a 1600×900 window
 - **Hold F** — power dial: slow-motion wheel; **Up/Down = ±5**, **Left/Right = ∓1**, hover or release to lock in
 - **Hold C** — item wheel (hotbar): six sectors; point at one and release to use it. **Arrow keys** step through the assigned items. Locked sectors only arm the item and wait for a **left click / Enter** (clicking a locked sector while the wheel is open uses it immediately)
 - **T** — remote targeting: press T, then a direction. The boulder moves using the current dial and its stamina cost (10s cooldown); right-click also aims while held
-- **Tab / I** — inventory, where the six wheel sectors are assigned and locked
+- **Tab / I** — inventory, where items are dragged between free backpack slots, the six wheel sectors and the character slots, and wheel sectors are locked
 - **Esc** — pause
 - **L** — journal
 - **X** — restart the room
@@ -80,17 +80,19 @@ Every enemy you kill grants **XP**. The bottom bar tracks your level; each level
 come from room progression, the eight hidden relics, and the necklaces/rings you equip.
 Difficulty modifiers and elite brutes give more XP. Levels and XP are saved with the run.
 
-Enemies drop **coins** and sometimes random loot: **scrap metal**, **bone charms**,
+Enemies drop **coins** and sometimes random loot: **scrap metal**, **soul charms**,
 **relic shards**, bandages and stamina flasks. Walk over a drop to collect it. The loot
 appears in the backpack and can be **sold** to the **Smuggler** in the Cellar's secret
 room (level 8, behind the hidden door opened by the lever in the top-right room). Walk into
-the counter to open the trade window:
+the smuggler to open the trade window:
 
-- **Buy** — bandages, flasks, and **three real smuggler keys**: Bone, Silver and Ember. Each
-  one opens a **hidden locked door** later in the run (the strongbox in the Cellar, the
-  silver vault in the Antechamber, and the ember vault in the Vault). The keys persist
-  between rooms. The smuggler also sells a **Ring of the Miser** (+50% coin drops).
-- **Sell** — scrap, bone charms, relic shards, spare bandages and flasks for coins.
+- **Buy** — bandages, flasks, **Deepdraughts** (+100 stamina), **Ward Runes** (absorb the
+  next hit this room, up to 3), **Ember Tonics** (heal 2 HP), and **three real smuggler
+  keys**: Bone, Silver and Ember. Each key opens a **hidden locked door** later in the run
+  (the strongbox in the Cellar, the silver vault in the Antechamber, and the ember vault in
+  the Vault). The keys persist between rooms. The smuggler also sells a **Ring of the
+  Miser** (+50% coin drops).
+- **Sell** — scrap, soul charms, relic shards, spare bandages and flasks for coins.
 - **Barter** — item-for-item deals (for example 2 scrap → 1 bandage, or a relic shard →
   20 coins) that work even when you have no coins.
 
@@ -112,8 +114,8 @@ cells; the ones above your current cap stay locked and hatched until the relics 
 
 The late vaults hide **necklaces and rings**; equip one necklace and two rings in the
 Inventory. Its character panel shows a full-figure doll with a necklace slot and two ring
-slots, and the eight relic slots beneath it. Select an accessory in the backpack, then
-click the slot you want it in (or use the Equip button; the quickest free slot is used).
+slots, and the eight relic slots beneath it. Drag an accessory from the backpack onto the
+character slot you want it in; drag it back to the backpack to take it off.
 They stack with relics:
 
 | Jewellery | Slot | Power |
@@ -153,10 +155,11 @@ Open **Settings** from the main menu or the pause menu:
 
 - Display: Windowed / Fullscreen
 - Resolution: 1600×900, 1920×1080, 2560×1440, 1280×720, 1024×576
-- Difficulty: Easy / Normal / Hard
+- Difficulty: Easy / Normal / Hard / Ultra Hard / Hardcore
 - VSync
 - Mood lighting: the cinematic darkness overlay (torches and the player are the light sources)
-- **Hardcore mode**: dying wipes the run, clears the save, and restarts at room 1
+- **Hardcore** is the fifth difficulty: Ultra Hard combat with no respawn — one death wipes
+  the run, clears the save, and restarts at room 1
 - Master volume
 - Screen-shake strength
 - **Controls**: click a key, press the key you want. Arrow keys stay bound as movement
@@ -172,10 +175,12 @@ room you reached, lore notes, relics, discovered secrets, items, coins, XP/level
 from the smuggler, equipped jewellery, **persistent smuggler keys**, whether the smuggler's
 ledger is unlocked, whether your torch is lit, and which chests are already open. The main
 menu then shows **Continue (room N of 12)**; **New game** starts over. Rooms always begin at
-full HP, so health is not part of the save. Finishing room 12 clears the slot. In **Hardcore
-mode**, dying clears the slot and starts a fresh run at room 1. Version 1 saves are migrated:
-room, coins, notes, XP and backpack progress are kept, while the redesigned hidden relics,
-secrets and chest flags reset.
+full HP, so health is not part of the save. Finishing room 12 clears the slot. On the
+**Hardcore** difficulty, dying clears the slot and starts a fresh run at room 1.
+
+Version 1 saves are migrated: room, coins, notes, XP and backpack progress are kept, while
+the redesigned hidden relics, secrets and chest flags reset. Old settings files with the
+standalone Hardcore checkbox enabled are migrated to the Hardcore difficulty.
 
 ## Darkness
 
@@ -191,6 +196,11 @@ play. Turn the overlay off with **Mood lighting** in Settings for a flat, fully 
 - **Easy** — weaker enemies (75% HP), slower movement, longer telegraphs, faster stamina recovery. The HP cap is still 7.
 - **Normal** — the baseline.
 - **Hard** — tougher enemies (140% HP), 20% faster movement, 25% shorter attack cooldowns, 20% shorter telegraphs, 20% shorter invulnerability, and slower stamina recovery. Bishops gain +2 range.
+- **Ultra Hard** — brutal enemies and bosses (185% HP), roughly 43% faster movement, 40% shorter attack cooldowns, 38% shorter telegraphs and invulnerability, and 40% slower stamina recovery. Bishops gain +3 range.
+- **Hardcore** — uses every Ultra Hard combat multiplier and adds **no respawn**: death clears the save and restarts the run at room 1.
+
+Hardcore is a difficulty choice just like Easy, Normal, Hard and Ultra Hard. Switching to it
+mid-run does not reset anything by itself; the next death does.
 
 No single enemy hit can remove more than **1 HP**, even from bosses, bishops, charges or
 bolts, so every hit is one readable cell on the health bar.
@@ -202,7 +212,7 @@ Difficulty changes to enemy HP apply to newly spawned enemies; player invulnerab
 - 12 levels built around multi-step puzzles: timed gate runs with permanent return doors, boulder-weighted plates that hold doors open, breakable walls that double as shortcuts (or can be power-kicked), water chokepoints bridged by Rock Jr., hidden wall doors, keyed hidden vaults, and multi-room camera transitions.
 - Hand-placed enemies in every room, tuned in `tools/generate_levels.py`: hunters, ambushers and guards. Normal enemies are melee/charge only; their old ranged attacks are gone.
 - Elite brutes from room 3 onward: gold aura, larger sprite, always-visible health bar and 14–48 HP. They are normal melee archetypes with a much bigger health pool.
-- **XP levels and enemy loot:** kills grant XP, levels heal/refill stamina (no permanent stat growth), and enemies drop coins plus random scrap/bone charms/relic shards. The **Smuggler's Den** vendor sits in the Cellar's secret room with Buy/Sell/Barter tabs; hidden subordinates trade in later rooms.
+- **XP levels and enemy loot:** kills grant XP, levels heal/refill stamina (no permanent stat growth), and enemies drop coins plus random scrap/soul charms/relic shards. The **Smuggler's Den** vendor sits in the Cellar's secret room with Buy/Sell/Barter tabs; hidden subordinates trade in later rooms.
 - **Exits are sealed until every enemy is dead**, with a HOSTILES/ROOM CLEAR readout in the sidebar.
 - Bishops, turrets and the final boss keep their special ranged patterns; only the normal enemy archetypes lost ranged attacks.
 - Three wall torches per room (`TORCH_SPOTS` in the generator) feeding the darkness overlay.
@@ -210,13 +220,13 @@ Difficulty changes to enemy HP apply to newly spawned enemies; player invulnerab
 - A gods' PA line in every room: set `pa_speaker` and `pa_line` on a level, and the HUD shows it as a subtitle when the room starts. The table lives in `tools/generate_levels.py` (`PA_LINES`).
 - Discoverable secret rooms and hidden wall doors opened by levers or boulder pressure plates, plus **hidden locked doors** opened with the smuggler's Bone/Silver/Ember keys.
 - Colored keys (gold, red, blue, green) for the main-path locked doors; the smuggler now sells keys for hidden doors instead.
-- **C item wheel (hotbar):** hold **C** to open a semi-transparent six-sector donut, point the mouse at a sector and release to use it. The **arrow keys** cycle through the assigned items (empty sectors are skipped). Assign and lock the six sectors in the Inventory: select a usable item in the backpack, then click a wheel sector. Locked sectors only arm the item, so a **left click or Enter** is needed before it fires — handy for bandages and flasks; clicking a locked sector while the wheel is still open fires it right away. Wheel items: Remote (10s cooldown, reduced by relics/rings; moves the boulder with the current dial), Rock Jr. (throw for 1 damage; floats on water as a bridge; blocks one projectile while held), Bandage (heal 1), Torch (carried; lights a wide area and draws enemy attention), and Stamina Flask. The old bottom icon hotbar and the rotary dial gauge are gone.
-- Inventory: holds flasks, keys, enemy loot, jewellery and the relic collection, shows live HP/stamina/XP/coin/relic/secret stats, and can activate **every** tool — heal, drink, light/extinguish the torch, throw Rock Jr., arm the remote. **Drag and drop** moves items between the backpack, wheel and character slots: drag a usable item onto a sector to assign it, drag a sector onto another to swap them, drag a sector to the backpack to clear it, drag a ring/necklace onto a character slot to wear it, and drag worn jewellery back to unequip. Dragging one backpack item onto another reorders the backpack. Its character panel has a necklace slot and two ring slots around a full-figure doll. The **Item wheel** row is the six-sector C-wheel loadout; lock toggles per item. Lore notes live in the Journal.
+- **C item wheel (hotbar):** hold **C** to open a semi-transparent six-sector donut, point the mouse at a sector and release to use it. The **arrow keys** cycle through the assigned items (empty sectors are skipped). Assign and lock the six sectors in the Inventory by dragging a usable item from the backpack onto a wheel sector. Locked sectors only arm the item, so a **left click or Enter** is needed before it fires — handy for bandages and flasks; clicking a locked sector while the wheel is still open fires it right away. Wheel items: Remote (10s cooldown, reduced by relics/rings; moves the boulder with the current dial), Rock Jr. (throw for 1 damage; floats on water as a bridge; blocks one projectile while held), Bandage (heal 1), Torch (carried; lights a wide area and draws enemy attention), Stamina Flask, Deepdraught, Ward Rune and Ember Tonic. The old bottom icon hotbar and the rotary dial gauge are gone.
+- Inventory: holds flasks, keys, enemy loot, jewellery and the relic collection, shows live HP/stamina/XP/coin/relic/secret stats, and can activate **every** tool — heal, drink, light/extinguish the torch, throw Rock Jr., arm the remote. The backpack is a **free-form 27-slot grid**: any item can sit in any slot, empty slots stay empty, and clicking only selects/reads an item. **Drag and drop** is the only way to place things: drag the item icon onto any backpack slot to move or swap it, drag a usable item onto a sector to assign it, drag a sector onto another to swap them, drag a sector into a chosen backpack slot to clear it, drag a ring/necklace onto a character slot to wear it, and drag worn jewellery into a chosen backpack slot to unequip. Its character panel has a necklace slot and two ring slots around a full-figure doll. The **Item wheel** row is the six-sector C-wheel loadout; lock toggles per item. Lore notes live in the Journal.
 - **Water tiles:** deep water blocks the player and enemy pathing. The boulder can be pushed through it, and a thrown Rock Jr. floats on the surface to form a one-tile bridge. Rock Jr. is never lost: walk over the bridge and step off, or use the C wheel near him, to call him back (the bridge clears when he leaves).
 - **Pressure-plate vaults:** boulder-weighted floor plates hold linked doors open. Leave the rock on the plate, walk into the vault — take the rock off and the door closes again (it waits while something stands in the doorway).
 - **Secret caches:** vaults contain one-time cache chests (2 bandages, 1 flask, 40 stamina) plus a relic or a ring/necklace.
 - **Relic blessing:** every 2 relics collected permanently raises max HP (up to +4). The Inventory character panel shows every relic slot and progress toward the next blessing, including the 7 HP cap.
-- Decorative props for level designers: banners, torches, bones, crates, statues, cobwebs, chains, rugs, and pillars. Banners, torches, cobwebs and chains mount to walls automatically.
+- Decorative props for level designers: shields, torches, rubble, crates, pillars, barrels, pots, clay pots, gold piles and ladders. Shields and torches mount to walls automatically. Solid props block the player, enemies, projectiles and the boulder; both pot kinds break when hit by the boulder or a projectile, dropping coins and sometimes an item.
 
 Levels are generated from `tools/generate_levels.py`; edit that file and re-run it to rebuild `scenes/levels/level_01.tscn` … `level_12.tscn`. Existing lore files are not overwritten. `python tools/preview_levels.py` prints an ASCII map of every room (and its free tiles) for placing objects. To only refresh the PA lines in scenes that already exist, run `python tools/apply_pa_lines.py`.
 
@@ -231,9 +241,9 @@ In the generator, add `wall=True` to any decor object, including decor placed di
 wall tiles:
 
 ```python
-O("decor", 0, 3, kind=0, wall=True),          # banner on the left border wall
-O("decor", 9, 0, kind=5, wall=True),          # cobweb on the top wall
-O("decor", 12, 5, kind=1, wall=True, wall_side=1),
+O("decor", 0, 3, kind=0, wall=True),          # shield on the left border wall
+O("decor", 9, 0, kind=1, wall=True),          # torch on the top wall
+O("decor", 12, 5, kind=0, wall=True, wall_side=1),
 ```
 
 The generator and validator accept wall-mounted decor on wall tiles. Wall Side is
@@ -243,13 +253,27 @@ The generator and validator accept wall-mounted decor on wall tiles. Wall Side i
 
 - **Art:** drop PNGs into `assets/art/` — `wall.png`, `floor_dark.png`,
   `floor_light.png`, `items/*.png`, and `decor/*.png`. Missing files use the built-in
-  placeholder drawings. See [assets/art/README.md](assets/art/README.md).
+  placeholder drawings. See [assets/art/README.md](assets/art/README.md). The free
+  CraftPix dungeon pack is sliced into these folders by `tools/build_pack_art.py`:
+  props, doors, chests, levers, water, fire and some key/loot icons are used, while the
+  pack's wall faces and floor tiles are intentionally skipped because the walls use a
+  different projection than this game's flat TileMap and the original floor is kept.
+  Pack credit: CraftPix free
+  2D top-down pixel dungeon asset pack; its license sits in
+  `assets/free-2d-top-down-pixel-dungeon-asset-pack/license.txt`. The **Raven Fantasy
+  Icons** free pack supplies every inventory/shop icon (loot, tools, keys, jewellery and
+  relics); `python tools/build_raven_icons.py` slices it into `assets/art/items/`. Run
+  `build_pack_art.py` first and `build_raven_icons.py` last, because the Raven pass
+  intentionally overrides the CraftPix key and consumable icons for one consistent style.
 - **Music:** drop OGG, MP3, or WAV files into `assets/audio/` using the `stem_1…4` names,
   or a single `main` track. FLAC is not decoded by Godot 4.7; keep the FLAC masters and run
   `python tools/convert_audio.py` (requires ffmpeg) to create OGG files. See
   [assets/audio/README.md](assets/audio/README.md).
-- **Characters/enemies:** assign your own textures in the matching `.tscn` scenes; see
-  [docs/ART_AUDIO.md](docs/ART_AUDIO.md).
+- **Characters/enemies:** enemies and the boss use the Tiny RPG Orc sheets sliced into
+  `assets/art/enemies/orc/` by `python tools/build_enemy_art.py`; the slicer crops the
+  padded 100×100 source frames, aligns every animation to one ground line and scales them
+  2× for the 32 px tiles. Player, boulder, turret, door and chest art still comes from the
+  matching `.tscn` scenes; see [docs/ART_AUDIO.md](docs/ART_AUDIO.md).
 
 ## For the team
 

@@ -196,10 +196,12 @@ func push(dir: Vector2) -> bool:
 
 	# A low dial cannot crack masonry. Point the player at the kick instead of leaving
 	# them pushing a wall that will never move.
-	if d < 5 and GameState.node_at("breakable", global_position + dir * GameState.TILE) != null:
-		GameState.popup("Cracked wall - power kick (Shift/E) or dial 5+",
-			global_position + dir * GameState.TILE)
-		return false
+	if d < 5:
+		var wall = GameState.node_at("breakable", global_position + dir * GameState.TILE)
+		if wall != null and not wall.is_in_group("pot"):
+			GameState.popup("Cracked wall - power kick (Shift/E) or dial 5+",
+				global_position + dir * GameState.TILE)
+			return false
 	if not _can_enter(dir, d >= 5, false, dmg):
 		if _hit_enemy(dir, dmg, _is_bone_breaker(d)):
 			GameState.spend_dial_stamina()
@@ -666,7 +668,8 @@ func _can_enter(dir: Vector2, smashes: bool, unstoppable: bool, dmg: int) -> boo
 	var e = _enemy_in(dir)
 	if e != null and not e.would_die(dmg):
 		return false                   # tough enemy: blocks the boulder (and gets hit)
-	if smashes and GameState.node_at("breakable", target) != null:
+	var breakable = GameState.node_at("breakable", target)
+	if breakable != null and (smashes or breakable.is_in_group("pot")):
 		return true
 	if unstoppable and (GameState.node_at("door", target) != null
 			or GameState.node_at("lever", target) != null):
@@ -701,11 +704,10 @@ func _apply_hit_at(tile: Vector2i, dmg: int, smashes: bool = true,
 			_break_bones(e)
 		# Heavy dials should feel heavy, even when the rock simply rolls through.
 		GameState.shake.emit(clampf(0.9 + float(dmg) * 0.22, 0.9, 9.5))
-	if smashes:
-		var b = GameState.node_at("breakable", center)
-		if b != null:
-			b.smash()
-			GameState.shake.emit(2.5)
+	var breakable = GameState.node_at("breakable", center)
+	if breakable != null and (smashes or breakable.is_in_group("pot")):
+		breakable.smash()
+		GameState.shake.emit(2.5)
 	if unstoppable:
 		for g in ["door", "lever"]:
 			var n = GameState.node_at(g, center)
@@ -731,6 +733,9 @@ func _shockwave(dmg: int) -> void:
 	for l in get_tree().get_nodes_in_group("lever"):
 		if l.global_position.distance_to(global_position) <= r:
 			l.trigger()
+	for b in get_tree().get_nodes_in_group("pot"):
+		if b.global_position.distance_to(global_position) <= r:
+			b.smash()
 	GameState.shake.emit(clampf(3.0 + float(dmg) * 0.14, 3.0, 8.0))
 
 

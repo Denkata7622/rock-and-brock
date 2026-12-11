@@ -135,7 +135,7 @@ amount = 1
 
 [node name="decor" parent="." instance=ExtResource("5_decor")]
 position = Vector2(48.0, 656.0)
-kind = 7
+kind = 2
 
 [node name="decor2" parent="." instance=ExtResource("5_decor")]
 position = Vector2(1232.0, 656.0)
@@ -200,3 +200,51 @@ wall_mounted = true
 position = Vector2(752.0, 656.0)
 kind = 1
 wall_mounted = true
+
+[node name="decor15" parent="." instance=ExtResource("5_decor")]
+position = Vector2(48.0, 48.0)
+kind = 3
+
+[node name="decor16" parent="." instance=ExtResource("5_decor")]
+position = Vector2(592.0, 48.0)
+kind = 5
+
+[node name="decor17" parent="." instance=ExtResource("5_decor")]
+position = Vector2(368.0, 80.0)
+kind = 8
+
+[node name="decor18" parent="." instance=ExtResource("5_decor")]
+position = Vector2(688.0, 304.0)
+kind = 5
+
+[node name="decor19" parent="." instance=ExtResource("5_decor")]
+position = Vector2(1232.0, 304.0)
+kind = 6
+
+[node name="decor20" parent="." instance=ExtResource("5_decor")]
+position = Vector2(912.0, 272.0)
+kind = 8
+
+[node name="decor21" parent="." instance=ExtResource("5_decor")]
+position = Vector2(48.0, 528.0)
+kind = 6
+
+[node name="decor22" parent="." instance=ExtResource("5_decor")]
+position = Vector2(592.0, 528.0)
+kind = 7
+
+[node name="decor23" parent="." instance=ExtResource("5_decor")]
+position = Vector2(208.0, 464.0)
+kind = 8
+
+[node name="decor24" parent="." instance=ExtResource("5_decor")]
+position = Vector2(816.0, 656.0)
+kind = 7
+
+[node name="decor25" parent="." instance=ExtResource("5_decor")]
+position = Vector2(1104.0, 656.0)
+kind = 3
+
+[node name="decor26" parent="." instance=ExtResource("5_decor")]
+position = Vector2(848.0, 592.0)
+kind = 8

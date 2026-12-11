@@ -55,7 +55,7 @@ var grabbed_boulder = null     # cached Q target; refreshed every frame so grabs
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 1 << 1   # layer 2
-	collision_mask = 1         # collides with walls only (layer 1)
+	collision_mask = 1         # walls and solid props
 	global_position = GameState.snap(global_position)
 	invuln = SPAWN_PROTECTION * Settings.invuln_mult()  # no cheap hits right after a room starts
 	carried_torch = CarriedTorch.new()
@@ -334,7 +334,7 @@ func try_move(dir: Vector2, step_time: float) -> bool:
 		chest.open()
 		return false
 
-	# the smuggler's counter opens the trade window when bumped
+	# the smuggler opens the trade window when bumped
 	var vendor = GameState.node_at("vendor", target)
 	if vendor != null:
 		if vendor_grace <= 0.0:
@@ -457,7 +457,7 @@ func die() -> void:
 	modulate = Color(1, 0.3, 0.3)
 	GameState.shake.emit(10.0)
 	GameState.spawn_blood(global_position, 26, 120.0, Color(0.9, 0.1, 0.12))
-	if Settings.hardcore:
+	if Settings.is_hardcore():
 		GameState.hardcore_failed.emit()
 		await get_tree().create_timer(1.8).timeout
 		GameState.restart_hardcore_run()

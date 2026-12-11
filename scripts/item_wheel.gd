@@ -212,6 +212,12 @@ func _item_note(item_id: String) -> String:
 			return "RESTORES STAMINA  ·  %d LEFT" % GameState.item_count("flask")
 		"torch":
 			return "LIT" if GameState.torch_lit else "OUT"
+		"deep_flask":
+			return "+100 STAMINA  ·  %d LEFT" % GameState.item_count("deep_flask")
+		"ward_rune":
+			return "NEXT HIT BLOCKED  ·  %d LEFT" % GameState.item_count("ward_rune")
+		"ember_tonic":
+			return "HEALS 2 HP  ·  %d LEFT" % GameState.item_count("ember_tonic")
 		_:
 			return ""
 
@@ -228,6 +234,12 @@ func _short_label(item_id: String) -> String:
 			return "TORCH"
 		"flask":
 			return "FLASK"
+		"deep_flask":
+			return "DEEP"
+		"ward_rune":
+			return "WARD"
+		"ember_tonic":
+			return "EMBER"
 		_:
 			return item_id.to_upper()
 
@@ -241,7 +253,7 @@ func _draw_count(item_id: String, pos: Vector2, font: Font) -> void:
 		"rock_jr":
 			if not GameState.rock_jr_ready:
 				text = "OUT"
-		"bandage", "flask":
+		"bandage", "flask", "deep_flask", "ward_rune", "ember_tonic":
 			var n := GameState.item_count(item_id)
 			if n > 1:
 				text = str(n)
@@ -252,7 +264,11 @@ func _draw_count(item_id: String, pos: Vector2, font: Font) -> void:
 
 
 func _draw_item_icon(item_id: String, p: Vector2, s: float, tint: Color) -> void:
-	var tex := Art.item_texture(item_id)
+	var tex_id := item_id
+	if item_id == "torch":
+		tex_id = "torch" if GameState.torch_lit else "torch_unlit"
+		tint = Color.WHITE
+	var tex := Art.item_texture(tex_id)
 	if tex != null:
 		draw_texture_rect(tex, Rect2(p - Vector2(16, 16), Vector2(32, 32)), false, tint)
 		return

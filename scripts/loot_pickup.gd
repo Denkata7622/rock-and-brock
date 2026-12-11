@@ -38,6 +38,10 @@ func _draw() -> void:
 	var bob := roundf(sin(t * 4.0) * 2.0)
 	var o := Vector2(0, bob)
 	if kind == "coins":
+		var coin_tex := Art.item_texture("coins")
+		if coin_tex != null:
+			draw_texture_rect(coin_tex, Rect2(o - Vector2(13, 13), Vector2(26, 26)), false)
+			return
 		for i in mini(maxi(amount, 1), 3):
 			var off := Vector2(-4 + i * 4, 2 - i * 3)
 			draw_circle(o + off, 6.0, Color(0.55, 0.42, 0.12, 0.25))

@@ -26,11 +26,11 @@ func _ready() -> void:
 
     var hardcore_label := Label.new()
     hardcore_label.name = "HardcoreLabel"
-    hardcore_label.text = "HARDCORE - death restarts the run"
+    hardcore_label.text = "HARDCORE - Ultra Hard, death restarts the run"
     hardcore_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hardcore_label.add_theme_font_size_override("font_size", 11)
     hardcore_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.28))
-    hardcore_label.visible = Settings.hardcore
+    hardcore_label.visible = Settings.is_hardcore()
     box.add_child(hardcore_label)
 
     var continue_button: Button = null
@@ -66,7 +66,7 @@ func _ready() -> void:
 func _on_settings_closed() -> void:
     var label := find_child("HardcoreLabel", true, false) as Label
     if label != null:
-        label.visible = Settings.hardcore
+        label.visible = Settings.is_hardcore()
     _focus_first()
 
 

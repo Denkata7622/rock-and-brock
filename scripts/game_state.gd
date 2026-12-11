@@ -97,14 +97,20 @@ const ACCESSORY_IDS := ["neck_deep", "neck_ember", "neck_vigil",
 const LOOT_ITEMS := {
 	"scrap": {"name": "Scrap Metal", "value": 4, "color": Color(0.66, 0.68, 0.74),
 		"desc": "Bent bars and rusted fittings. The smuggler buys these."},
-	"bone_charm": {"name": "Bone Charm", "value": 10, "color": Color(0.88, 0.83, 0.68),
-		"desc": "A prisoner's charm. Worth a few coins."},
+	"bone_charm": {"name": "Soul Charm", "value": 10, "color": Color(0.88, 0.83, 0.68),
+		"desc": "A prisoner's soul charm. Worth a few coins."},
 	"relic_shard": {"name": "Relic Shard", "value": 18, "color": Color(0.55, 0.85, 1.0),
 		"desc": "A splinter of something holy. The smuggler pays well."},
 	"bandage": {"name": "Bandage", "value": 6, "color": Color(0.9, 0.85, 0.74),
 		"desc": "Heals 1 HP."},
 	"flask": {"name": "Stamina Flask", "value": 8, "color": Color(0.45, 0.95, 0.45),
 		"desc": "Restores 50 stamina."},
+	"deep_flask": {"name": "Deepdraught", "value": 12, "color": Color(0.45, 0.68, 1.0),
+		"desc": "Restores 100 stamina. The smuggler's stronger brew."},
+	"ward_rune": {"name": "Ward Rune", "value": 16, "color": Color(0.78, 0.86, 1.0),
+		"desc": "Absorbs the next hit you take this room. Stacks up to 3 wards."},
+	"ember_tonic": {"name": "Ember Tonic", "value": 14, "color": Color(1.0, 0.62, 0.3),
+		"desc": "Heals 2 HP. Warm enough to wake the dead."},
 }
 # XP levels: kills give XP. Levels are run score and a small heal / stamina refill;
 # they no longer raise max stamina or max HP. Permanent growth comes from room
@@ -134,8 +140,13 @@ const SAVE_PATH := "user://save.cfg"
 const SAVE_VERSION := 2
 # The C wheel is the hotbar: six sectors, managed in the inventory.
 const WHEEL_SIZE := 6
-const WHEEL_ITEMS := ["remote", "rock_jr", "bandage", "torch", "flask"]
+const WHEEL_ITEMS := ["remote", "rock_jr", "bandage", "torch", "flask",
+	"deep_flask", "ward_rune", "ember_tonic"]
 const WHEEL_DEFAULT := ["remote", "rock_jr", "bandage", "torch", "flask", ""]
+# The backpack is a fixed grid of free-form slots. Each slot holds one bag key
+# ("use:remote", "loot:scrap", ...) or "" for empty, so items can be dropped into any
+# slot instead of being packed into the next free position.
+const BACKPACK_SIZE := 27
 
 # Boulder damage per dial. Odd numbers are the clean technique, even numbers are the
 # same technique with bonus damage. Dial 11 is the forbidden strike: 50 damage.
@@ -227,7 +238,7 @@ var wheel_slots: Array = WHEEL_DEFAULT.duplicate()
 var wheel_locks := {}          # item_id -> true; locked items wait for click / Enter
 var wheel_selected := 0        # last sector pointed at, reopened where you left it
 var wheel_armed_index := -1    # locked sector waiting for a click / Enter
-var backpack_order: Array = [] # manual backpack order, set by dragging items in the inventory
+var backpack_slots: Array = [] # BACKPACK_SIZE bag keys; "" = free slot
 var cinematic := false               # true while dial 11's time-stop plays
 var grab_corners := true             # Ctrl toggles Q between 8-way and side-only grabbing
 var room_cleared_reported := false   # one "room clear" toast per room
@@ -1054,6 +1065,107 @@ func _refresh_key_total() -> void:
 	keys = total_key_count()
 
 
+# ---------- backpack ----------
+# The bag is positional, Minecraft style: one key per slot, any slot can stay empty. New
+# items fill the first free slot; existing items keep their slot until the player drags
+# them somewhere else.
+
+func bag_keys() -> Array:
+	var out: Array = []
+	if has_remote:
+		out.append("use:remote")
+	out.append("use:rock_jr")
+	if has_torch:
+		out.append("use:torch")
+	for wheel_id in WHEEL_ITEMS:
+		var usable_id := str(wheel_id)
+		if usable_id == "remote" or usable_id == "rock_jr" or usable_id == "torch":
+			continue
+		if item_count(usable_id) > 0:
+			out.append("use:" + usable_id)
+	var loot_ids: Array = []
+	for id in item_counts.keys():
+		var item_id := str(id)
+		if is_wheel_item(item_id):
+			continue
+		if item_count(item_id) > 0:
+			loot_ids.append(item_id)
+	loot_ids.sort()
+	for item_id in loot_ids:
+		out.append("loot:" + str(item_id))
+	for accessory_id in ACCESSORY_IDS:
+		if has_accessory(str(accessory_id)):
+			out.append("accessory:" + str(accessory_id))
+	var counts := all_key_counts()
+	var key_ids: Array = counts.keys()
+	key_ids.sort()
+	for key_id in key_ids:
+		if int(counts[key_id]) > 0:
+			out.append("key:" + str(key_id))
+	return out
+
+
+# Reconcile the fixed slots with what the player owns: drop keys for sold/used items,
+# duplicate keys and anything unknown, then place newly acquired items in the first free
+# slots. Called before the inventory renders, so every owned item is always visible.
+func sync_backpack() -> void:
+	var owned := bag_keys()
+	var slots: Array = []
+	slots.resize(BACKPACK_SIZE)
+	slots.fill("")
+	var seen := {}
+	for i in mini(backpack_slots.size(), BACKPACK_SIZE):
+		var key := str(backpack_slots[i])
+		if key.is_empty() or seen.has(key) or not owned.has(key):
+			continue
+		slots[i] = key
+		seen[key] = true
+	for key in owned:
+		if seen.has(key):
+			continue
+		var placed := false
+		for i in BACKPACK_SIZE:
+			if str(slots[i]).is_empty():
+				slots[i] = key
+				seen[key] = true
+				placed = true
+				break
+		if not placed:
+			break
+	backpack_slots = slots
+
+
+# Swap two backpack slots. Dropping onto an occupied slot trades their contents, exactly
+# like Minecraft; dropping onto an empty slot moves the item into it.
+func move_backpack_slot(from_index: int, to_index: int) -> bool:
+	if from_index == to_index or from_index < 0 or to_index < 0 \
+			or from_index >= BACKPACK_SIZE or to_index >= BACKPACK_SIZE:
+		return false
+	sync_backpack()
+	if from_index >= backpack_slots.size() or to_index >= backpack_slots.size():
+		return false
+	if str(backpack_slots[from_index]).is_empty():
+		return false
+	var tmp = backpack_slots[from_index]
+	backpack_slots[from_index] = backpack_slots[to_index]
+	backpack_slots[to_index] = tmp
+	return true
+
+
+# Move one known item to a specific slot (used when dragging out of the wheel or a
+# character equipment slot). The target slot's old contents take the item's place.
+func move_backpack_key_to(bag_key: String, to_index: int) -> bool:
+	sync_backpack()
+	if to_index < 0 or to_index >= BACKPACK_SIZE:
+		return false
+	var from_index := backpack_slots.find(bag_key)
+	if from_index < 0:
+		return false
+	if from_index == to_index:
+		return true
+	return move_backpack_slot(from_index, to_index)
+
+
 # ---------- lore notes ----------
 
 func has_note(note_id: String) -> bool:
@@ -1190,6 +1302,12 @@ func wheel_item_label(item_id: String) -> String:
 			return "Torch"
 		"flask":
 			return "Stamina Flask"
+		"deep_flask":
+			return "Deepdraught"
+		"ward_rune":
+			return "Ward Rune"
+		"ember_tonic":
+			return "Ember Tonic"
 		_:
 			return item_id.capitalize()
 
@@ -1302,6 +1420,8 @@ func use_wheel_item(index: int) -> bool:
 				popup("No stamina flasks", _player_pos() + Vector2(0, -26))
 				return false
 			return use_flask()
+		"deep_flask", "ward_rune", "ember_tonic":
+			return use_consumable(item_id)
 		"torch":
 			return toggle_torch()
 		_:
@@ -1388,6 +1508,40 @@ func use_flask() -> bool:
 		return false
 	item_counts["flask"] = int(item_counts["flask"]) - 1
 	add_stamina(50.0)
+	items_changed.emit()
+	return true
+
+
+# Smuggler consumables. Kept in one place so the C wheel, the inventory Use button and
+# any future shop stock all behave exactly the same.
+func use_consumable(item_id: String) -> bool:
+	var have := int(item_counts.get(item_id, 0))
+	if have <= 0:
+		popup("No %s left" % loot_item_name(item_id).to_lower(), _player_pos())
+		return false
+	match item_id:
+		"deep_flask":
+			item_counts[item_id] = have - 1
+			add_stamina(100.0)
+			popup("+100 STAMINA", _player_pos() + Vector2(0, -24))
+		"ward_rune":
+			if ward_charges >= 3:
+				popup("The ward is already at full strength", _player_pos())
+				return false
+			item_counts[item_id] = have - 1
+			ward_charges += 1
+			popup("WARD RUNE ARMED (%d)" % ward_charges, _player_pos() + Vector2(0, -24))
+		"ember_tonic":
+			if hp >= hp_max():
+				popup("HP is already full", _player_pos())
+				return false
+			item_counts[item_id] = have - 1
+			heal(2)
+			popup("+2 HP", _player_pos() + Vector2(0, -24))
+		_:
+			return false
+	if int(item_counts.get(item_id, 0)) <= 0:
+		item_counts.erase(item_id)
 	items_changed.emit()
 	return true
 
@@ -1565,7 +1719,7 @@ func start_game() -> void:
 	wheel_locks.clear()
 	wheel_selected = 0
 	wheel_armed_index = -1
-	backpack_order.clear()
+	backpack_slots.clear()
 	item_wheel_open = false
 	stamina_max = max_stamina_for_level(0)
 	stamina = stamina_max
@@ -1660,7 +1814,7 @@ func save_run() -> void:
 	cf.set_value("run", "opened_chests", opened_chests)
 	cf.set_value("run", "wheel_slots", wheel_slots)
 	cf.set_value("run", "wheel_locks", wheel_locks)
-	cf.set_value("run", "backpack_order", backpack_order)
+	cf.set_value("run", "backpack_slots", backpack_slots)
 	var err := cf.save(SAVE_PATH)
 	if err != OK:
 		push_warning("Rock & Brock: could not write the save file (%s)" % error_string(err))
@@ -1745,11 +1899,18 @@ func load_run() -> bool:
 	normalize_wheel()
 	wheel_selected = 0
 	wheel_armed_index = -1
-	backpack_order.clear()
-	var saved_order = cf.get_value("run", "backpack_order", [])
-	if saved_order is Array:
-		for key in saved_order:
-			backpack_order.append(str(key))
+	backpack_slots.clear()
+	var saved_slots = cf.get_value("run", "backpack_slots", [])
+	if saved_slots is Array and not saved_slots.is_empty():
+		for key in saved_slots:
+			backpack_slots.append(str(key))
+	else:
+		# Older saves stored only the order of a packed backpack; keep that order and
+		# let sync_backpack() spread it across the fixed grid.
+		var saved_order = cf.get_value("run", "backpack_order", [])
+		if saved_order is Array:
+			for key in saved_order:
+				backpack_slots.append(str(key))
 	item_wheel_open = false
 	if migrating:
 		# The redesigned levels renumber relics, secrets and chests. Keep room, coins,
@@ -1763,6 +1924,7 @@ func load_run() -> bool:
 		special_keys.clear()
 		vendor_purchases.clear()
 		opened_chests.clear()
+	sync_backpack()
 	rock_jr_ready = true
 	remote_cd = 0.0
 	remote_aim_active = false

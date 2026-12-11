@@ -35,11 +35,11 @@ Inside a level's `objects=[...]`, use `O(type, x, y, **properties)`:
 | `lever` | `link_id`, `hold_time` |
 | `plate` | `link_id`; boulder-weighted by default, `boulder_only=False` lets the player press it |
 | `water` | deep-water tile: blocks the player and enemies, boulder can cross; floating Rock Jr. bridges one tile |
-| `vendor` | the smuggler's trade counter; walk into it to open Buy/Sell/Barter |
+| `vendor` | the smuggler (one tile); walk into him to open Buy/Sell/Barter |
 | `key` | `key_id` |
 | `note` | ID and text are generated into `lore/` |
 | `collectible` | `item_id`, `label` |
-| `decor` | `kind=0..8` (see below), `flip=True`, `wall=True`, `wall_side=0..4` |
+| `decor` | `kind=0..9` (see below), `flip=True`, `wall=True`, `wall_side=0..4` |
 | `enemy` | `mode` (0 patrol, 1 hunter, 2 ambush, 3 guard), `attack` (0 none, 1 melee, 2 charge), `max_hp`, `telegraph` |
 | `elite` | same as `enemy` plus `max_hp=14..48`; gold aura and larger sprite |
 | `bishop` | stationary diagonal sniper (special ranged threat) |
@@ -51,7 +51,7 @@ Inside a level's `objects=[...]`, use `O(type, x, y, **properties)`:
 | `accessory` | `accessory_id` for a necklace/ring (see `GameState.ACCESSORY_DEFS`) |
 | `boss` | `boss_hp` |
 
-The `vendor` is best placed inside a secret room or safe pocket; it is a solid counter, so
+The `vendor` is best placed inside a secret room or safe pocket; he fills one solid tile, so
 leave at least one adjacent floor tile for the player to walk in from. Enemy loot and XP are
 handled globally by `enemy.gd`/`GameState`, so new enemy placements automatically drop coins,
 random material items and XP. Every exit is gated on `GameState.enemies_remaining()`, so do
@@ -114,23 +114,26 @@ Keep `max_dial` at 6 for early rooms, 8–10 for the middle, and 11 for the late
 
 ## Decor
 
-`scenes/decor.tscn` is a non-colliding set-dressing node. Add it to any level and choose
+`scenes/decor.tscn` is a set-dressing node. Add it to any level and choose
 **Kind** in the Inspector:
 
 | Value | Kind |
 |---|---|
-| 0 | Banner |
+| 0 | Shield |
 | 1 | Torch |
-| 2 | Bones |
+| 2 | Rubble |
 | 3 | Crate |
-| 4 | Statue |
-| 5 | Cobweb |
-| 6 | Chains |
-| 7 | Rug (drawn under everything) |
-| 8 | Pillar |
+| 4 | Pillar |
+| 5 | Barrel |
+| 6 | Pot |
+| 7 | Clay Pot |
+| 8 | Gold |
+| 9 | Ladder |
 
-`Tint` multiplies the colours and `Flip` mirrors the decor. Decor is drawn behind
-characters. Use the generator (`O("decor", x, y, kind=N)`) or drag `decor.tscn` into a scene.
+`Tint` multiplies the colours and `Flip` mirrors the decor. Crates, pillars, barrels
+and both pot kinds are solid for every actor and projectile; pots and clay pots also
+break and spill coins plus a chance of loot. Use the
+generator (`O("decor", x, y, kind=N)`) or drag `decor.tscn` into a scene.
 
 ### Wall-mounted decor
 
@@ -144,14 +147,14 @@ Open the **Wall mounting** group in the Inspector:
 - **Attach to nearest wall** — inspector button that re-snaps after you move the node.
 
 You can place the decor on a floor tile next to a wall, or directly on a wall tile. On a
-wall tile it finds the open room side automatically. Kinds 0 (banner), 1 (torch), 5
-(cobweb) and 6 (chains) default to wall-mounted in the generator, so existing torches now
-sit on the wall face. The generator accepts wall decor on wall tiles when `wall=True`:
+wall tile it finds the open room side automatically. Kinds 0 (shield) and 1 (torch)
+default to wall-mounted in the generator, so existing torches now sit on the wall face.
+The generator accepts wall decor on wall tiles when `wall=True`:
 
 ```python
 O("decor", 0, 3, kind=0, wall=True),
-O("decor", 9, 0, kind=5, wall=True),
-O("decor", 12, 5, kind=1, wall=True, wall_side=1),
+O("decor", 9, 0, kind=1, wall=True),
+O("decor", 12, 5, kind=0, wall=True, wall_side=1),
 ```
 
 To put several props on the same wall tile, give them separate floor tiles on the same wall

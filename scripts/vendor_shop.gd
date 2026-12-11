@@ -1,7 +1,7 @@
 extends Control
 # The smuggler's trade window. Three ways to trade:
 #   BUY    spend coins on supplies, keys and a one-time permanent max-HP heart
-#   SELL   turn enemy loot (scrap, bone charms, relic shards) into coins
+#   SELL   turn enemy loot (scrap, soul charms, relic shards) into coins
 #   BARTER item-for-item deals, so a player with no coins can still trade
 
 signal closed
@@ -11,6 +11,12 @@ const STOCK := [
 		"desc": "Heals 1 HP. Assign it to the C wheel."},
 	{"id": "flask", "name": "Stamina Flask", "price": 12,
 		"desc": "Restores 50 stamina."},
+	{"id": "deep_flask", "name": "Deepdraught", "price": 20,
+		"desc": "Restores 100 stamina. Assign it to the C wheel."},
+	{"id": "ward_rune", "name": "Ward Rune", "price": 32,
+		"desc": "Absorbs the next hit you take this room. Stacks up to 3."},
+	{"id": "ember_tonic", "name": "Ember Tonic", "price": 22,
+		"desc": "Heals 2 HP. Assign it to the C wheel for emergencies."},
 	{"id": "key_bone", "name": "Bone Key", "price": 25,
 		"desc": "Opens a bone-sealed hidden door. Lasts for the whole run."},
 	{"id": "key_silver", "name": "Silver Key", "price": 35,
@@ -149,7 +155,7 @@ func open() -> void:
 	if vendor_title != null:
 		vendor_title.text = GameState.current_vendor_name.to_upper()
 	if subtitle_label != null:
-		subtitle_label.text = "\"%s pays for scrap, bone charms and silence.\"" % GameState.current_vendor_name
+		subtitle_label.text = "\"%s pays for scrap, soul charms and silence.\"" % GameState.current_vendor_name
 	_set_mode(MODE_BUY)
 	close_button.grab_focus()
 
@@ -178,6 +184,24 @@ func _clear_list() -> void:
 		c.queue_free()
 
 
+# A stock id is an item id ("flask"), a key id ("key_bone") or an accessory id
+# ("ring_miser"). Accessories keep their icons in the same items folder, prefixed.
+func _item_icon(item_id: String, px: int = 28) -> TextureRect:
+	var art_id := item_id
+	if GameState.ACCESSORY_DEFS.has(item_id):
+		art_id = "accessory_" + item_id
+	var tex := Art.item_texture(art_id)
+	if tex == null:
+		return null
+	var icon := TextureRect.new()
+	icon.texture = tex
+	icon.custom_minimum_size = Vector2(px, px)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+
 func _build() -> void:
 	_refresh_header()
 	_clear_list()
@@ -194,6 +218,9 @@ func _build_buy() -> void:
 	for item in STOCK:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		var icon := _item_icon(str(item["id"]))
+		if icon != null:
+			row.add_child(icon)
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var name_label := Label.new()
@@ -272,7 +299,7 @@ func _build_sell() -> void:
 	var ids := _sellable_ids()
 	if ids.is_empty():
 		var empty := Label.new()
-		empty.text = "Nothing to sell.\nKill enemies for scrap, bone charms and relic shards."
+		empty.text = "Nothing to sell.\nKill enemies for scrap, soul charms and relic shards."
 		empty.modulate = Color(1, 1, 1, 0.6)
 		empty.add_theme_font_size_override("font_size", 11)
 		list.add_child(empty)
@@ -282,6 +309,9 @@ func _build_sell() -> void:
 		var value := GameState.loot_item_value(id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		var icon := _item_icon(id)
+		if icon != null:
+			row.add_child(icon)
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var name_label := Label.new()
@@ -330,6 +360,9 @@ func _build_barter() -> void:
 	for deal in BARTER:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
+		var give_icon := _item_icon(str(deal["give"]), 22)
+		if give_icon != null:
+			row.add_child(give_icon)
 		var text := Label.new()
 		text.text = "%d %s  ->  %d %s" % [
 			int(deal["give_n"]), GameState.loot_item_name(str(deal["give"])),
@@ -340,6 +373,9 @@ func _build_barter() -> void:
 		text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		text.add_theme_font_size_override("font_size", 12)
 		row.add_child(text)
+		var get_icon := _item_icon(str(deal["get"]), 22)
+		if get_icon != null:
+			row.add_child(get_icon)
 		var trade := Button.new()
 		trade.text = "Trade"
 		trade.custom_minimum_size = Vector2(72, 26)

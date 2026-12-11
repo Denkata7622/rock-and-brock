@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://c6taqaj7yewng" path="res://scenes/boulder.tscn" id="1_boulder"]
 [ext_resource type="Script" uid="uid://uvwp80c66idx" path="res://scripts/camera_rig.gd" id="2_camera"]
 [ext_resource type="PackedScene" uid="uid://2ynufxdrbref" path="res://scenes/chest.tscn" id="3_chest"]
-[ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="4_decor"]
+[ext_resource type="PackedScene" uid="uid://bqs7amkite428" path="res://scenes/decor.tscn" id="4_decor"]
 [ext_resource type="PackedScene" uid="uid://ce7mvvamo0q6" path="res://scenes/exit.tscn" id="5_exit"]
 [ext_resource type="PackedScene" path="res://scenes/hidden_door.tscn" id="6_hidden_door"]
 [ext_resource type="Script" uid="uid://dsanab1wxhfx1" path="res://scripts/level.gd" id="7_level"]
@@ -79,25 +79,32 @@ loot = 6
 amount = 1
 
 [node name="decor" parent="." unique_id=1469964146 instance=ExtResource("4_decor")]
-z_index = -1
 position = Vector2(592, 36)
-kind = 5
 wall_mounted = true
 
 [node name="decor2" parent="." unique_id=1689636778 instance=ExtResource("4_decor")]
-z_index = -1
 position = Vector2(112, 316)
 kind = 1
 wall_mounted = true
 
 [node name="decor3" parent="." unique_id=1461712297 instance=ExtResource("4_decor")]
-z_index = -1
 position = Vector2(528, 316)
 kind = 1
 wall_mounted = true
 
 [node name="decor4" parent="." unique_id=1281484257 instance=ExtResource("4_decor")]
-z_index = -1
 position = Vector2(304, 36)
 kind = 1
 wall_mounted = true
+
+[node name="decor5" parent="." unique_id=1071973916 instance=ExtResource("4_decor")]
+position = Vector2(592, 304)
+kind = 3
+
+[node name="decor6" parent="." unique_id=1692671276 instance=ExtResource("4_decor")]
+position = Vector2(48, 176)
+kind = 5
+
+[node name="decor7" parent="." unique_id=1655319876 instance=ExtResource("4_decor")]
+position = Vector2(272, 80)
+kind = 8

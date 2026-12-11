@@ -77,64 +77,8 @@ func _fire_snipe() -> void:
 
 func _draw() -> void:
 	var o := Vector2(0, sin(anim_t * 2.2) * 2.0)
-	var pulse := 0.5 + 0.5 * sin(anim_t * 6.0)
-
-	# shadow aura and tendrils
-	draw_circle(o + Vector2(0, 14), 20.0 + sin(anim_t * 3.0) * 2.0,
-		Color(0.12, 0.0, 0.2, 0.25 + pulse * 0.08))
-	for i in 4:
-		var x := -12.0 + i * 8.0
-		var sway := sin(anim_t * 2.5 + i) * 3.0
-		draw_line(o + Vector2(x, 10), o + Vector2(x + sway, 20),
-			Color(0.08, 0.0, 0.14, 0.8), 2.0)
-
-	# tattered robe
-	draw_colored_polygon(PackedVector2Array([
-		o + Vector2(-13, 15), o + Vector2(-9, -3), o + Vector2(-5, -9),
-		o + Vector2(5, -9), o + Vector2(9, -3), o + Vector2(13, 15),
-		o + Vector2(7, 12), o + Vector2(4, 17), o + Vector2(0, 12),
-		o + Vector2(-4, 17), o + Vector2(-7, 12),
-	]), Color(0.08, 0.04, 0.12))
-	# inner robe highlight
-	draw_colored_polygon(PackedVector2Array([
-		o + Vector2(-7, 13), o + Vector2(-5, -2), o + Vector2(5, -2), o + Vector2(7, 13),
-	]), Color(0.16, 0.08, 0.24))
-
-	# sleeves / claws
-	draw_colored_polygon(PackedVector2Array([
-		o + Vector2(-13, -2), o + Vector2(-16, 8), o + Vector2(-10, 6),
-	]), Color(0.1, 0.05, 0.15))
-	draw_colored_polygon(PackedVector2Array([
-		o + Vector2(13, -2), o + Vector2(16, 8), o + Vector2(10, 6),
-	]), Color(0.1, 0.05, 0.15))
-	draw_line(o + Vector2(-13, 5), o + Vector2(-17, 9), Color(0.75, 0.7, 0.72), 2.0)
-	draw_line(o + Vector2(13, 5), o + Vector2(17, 9), Color(0.75, 0.7, 0.72), 2.0)
-
-	# hood
-	draw_circle(o + Vector2(0, -12), 11.0, Color(0.06, 0.03, 0.1))
-	# mask
-	draw_colored_polygon(PackedVector2Array([
-		o + Vector2(-6, -16), o + Vector2(0, -10), o + Vector2(6, -16),
-		o + Vector2(4, -7), o + Vector2(0, -4), o + Vector2(-4, -7),
-	]), Color(0.82, 0.78, 0.76))
-	# eyes
-	var eye_glow := 0.45 + pulse * 0.35
-	draw_circle(o + Vector2(-2.5, -12), 2.8, Color(1.0, 0.1, 0.2, eye_glow * 0.35))
-	draw_circle(o + Vector2(2.5, -12), 2.8, Color(1.0, 0.1, 0.2, eye_glow * 0.35))
-	draw_circle(o + Vector2(-2.5, -12), 1.2, Color(1.0, 0.15, 0.2))
-	draw_circle(o + Vector2(2.5, -12), 1.2, Color(1.0, 0.15, 0.2))
-	# mouth slit
-	draw_line(o + Vector2(-3, -7), o + Vector2(3, -7), Color(0.2, 0.05, 0.08), 1.0)
-
-	# jagged crown / halo
-	var crown := PackedVector2Array([
-		o + Vector2(-11, -20), o + Vector2(-8, -30), o + Vector2(-4, -22),
-		o + Vector2(0, -34), o + Vector2(4, -22), o + Vector2(8, -30),
-		o + Vector2(11, -20),
-	])
-	draw_polyline(crown, Color(0.55, 0.45, 0.25), 2.0)
-	draw_arc(o + Vector2(0, -24), 16.0 + pulse * 1.5, 0.0, TAU, 24,
-		Color(0.9, 0.1, 0.2, 0.18 + pulse * 0.12), 1.5)
+	Art.draw_soldier(self, Rect2(o + Vector2(-25.5, -52.0), Vector2(51, 66)),
+		Color(0.78, 0.6, 1.0))
 
 	if hp < max_hp:
 		var w := 30.0
@@ -143,9 +87,9 @@ func _draw() -> void:
 			Color(1.0, 0.3, 0.3))
 
 	if winding:
+		var pulse := 0.5 + 0.5 * sin(anim_t * 6.0)
 		var beam_len := float(range_tiles + Settings.bishop_range_bonus()) * GameState.TILE
-		var glow := 0.5 + pulse * 0.5
-		draw_line(o, o + aim_dir * beam_len, Color(1.0, 0.05, 0.2, 0.18 * glow), 9.0)
+		draw_line(o, o + aim_dir * beam_len, Color(1.0, 0.05, 0.2, 0.18 * pulse), 9.0)
 		draw_line(o, o + aim_dir * beam_len, Color(1.0, 0.1, 0.25, 0.7), 2.5)
-		draw_arc(Vector2.ZERO, 24.0, anim_t * 2.0, anim_t * 2.0 + TAU * 0.7, 24,
+		draw_arc(o, 24.0, anim_t * 2.0, anim_t * 2.0 + TAU * 0.7, 24,
 			Color(1.0, 0.15, 0.3, 0.7), 2.0)

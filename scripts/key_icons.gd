@@ -43,7 +43,13 @@ func _draw() -> void:
 		if n <= 0:
 			col = col.darkened(0.5)
 			col.a = 0.65
-		UIIcons.draw_key(self, rect.get_center() + Vector2(0, -1), col, icon_scale)
+		var icon := Art.item_texture("key_" + id)
+		if icon != null:
+			var s := 20.0 * icon_scale
+			draw_texture_rect(icon, Rect2(rect.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)),
+				false, Color(1, 1, 1, 0.7 if n <= 0 else 1.0))
+		else:
+			UIIcons.draw_key(self, rect.get_center() + Vector2(0, -1), col, icon_scale)
 
 		if n > 0:
 			var text := "x%d" % n

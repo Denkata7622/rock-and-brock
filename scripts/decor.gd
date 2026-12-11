@@ -1,19 +1,10 @@
 @tool
 extends Node2D
-# Non-colliding set dressing for level designers.
-# Instance scenes/decor.tscn, then pick a Kind in the Inspector.
-#
-# WALL MOUNTING
-#   Set Wall Mounted on, or drop the decor directly onto a wall tile. It snaps to the
-#   nearest wall face and rotates so its top points into the wall. Use Wall Side to force
-#   a particular face, or leave it on Auto. The "Attach to nearest wall" inspector button
-#   re-snaps after you move it. Banners, torches, cobwebs and chains are the natural wall
-#   pieces; every kind can be mounted, though.
 
-@export_enum("Banner", "Torch", "Bones", "Crate", "Statue", "Cobweb", "Chains", "Rug", "Pillar")
+@export_enum("Shield", "Torch", "Rubble", "Crate", "Pillar", "Barrel", "Pot", "Clay Pot", "Gold", "Ladder")
 var kind := 0:
 	set(value):
-		kind = clampi(value, 0, 8)
+		kind = clampi(value, 0, 9)
 		if Engine.is_editor_hint():
 			_attach_to_wall()
 		queue_redraw()
@@ -28,28 +19,110 @@ var kind := 0:
 			call_deferred("_attach_to_wall")
 @export_enum("Auto", "Top wall", "Bottom wall", "Left wall", "Right wall")
 var wall_side := 0
-@export var wall_inset := 4.0   # pixels kept between the prop and the wall face
+@export var wall_inset := 4.0
 @export var rotate_with_wall := true
 @export_tool_button("Attach to nearest wall", "Callable")
 var attach_now = _attach_now
 
 const TILE_SIZE := 32.0
+const SHIELD := 0
+const TORCH := 1
+const RUBBLE := 2
+const PILLAR := 4
+const POT := 6
+const CLAY_POT := 7
+const SOLID_KINDS := [3, 4, 5, 6, 7]
+const BOTTOM_ANCHORED := [3, 5, 6, 7, 8, 9]
+const PROP_SIZE := {
+	0: Vector2(30, 30),
+	3: Vector2(26, 36),
+	5: Vector2(32, 54),
+	6: Vector2(28, 38),
+	7: Vector2(22, 32),
+	8: Vector2(38, 34),
+	9: Vector2(24, 98),
+}
+
+const LootPickupScript := preload("res://scripts/loot_pickup.gd")
+const POT_LOOT_COINS := 3          # coins dropped by a smashed pot: 1..3
+const POT_LOOT_ITEM_CHANCE := 0.35 # chance of one extra backpack item
+const POT_LOOT_ITEMS := ["bandage", "flask", "scrap"]
 
 var t := 0.0
+var _art
+var _smashed := false
+var _body: StaticBody2D
 var _wall_map_cache: TileMapLayer
 
 
 func _ready() -> void:
+	_art = get_node_or_null("/root/Art")
 	modulate = tint
-	z_index = -3 if kind == 7 else -1
-	if kind == 1:
-		# wall torches are the light sources the darkness overlay looks for
+	z_index = -3 if kind == RUBBLE else -1
+	if kind == TORCH:
 		add_to_group("torch")
+	set_process(kind == TORCH)
 	if wall_mounted:
 		_attach_to_wall()
-	if Engine.is_editor_hint():
-		set_process(false)
+	if not Engine.is_editor_hint():
+		_add_solid_body()
 	queue_redraw()
+
+
+func _add_solid_body() -> void:
+	if not (kind in SOLID_KINDS):
+		return
+	_body = StaticBody2D.new()
+	_body.collision_layer = 1
+	_body.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(24, 24)
+	shape.shape = rect
+	shape.position = Vector2(0, 4)
+	_body.add_child(shape)
+	add_child(_body)
+	if kind == POT or kind == CLAY_POT:
+		add_to_group("breakable")
+		add_to_group("pot")
+
+
+func smash() -> void:
+	if _smashed:
+		return
+	_smashed = true
+	remove_from_group("breakable")
+	remove_from_group("pot")
+	if _body != null:
+		_body.queue_free()
+	_drop_loot()
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.12)
+	tw.finished.connect(queue_free)
+
+
+# Pots and clay pots spill their contents when they break. The drop uses the same world
+# pickups as enemy loot, so coins and items behave identically.
+func _drop_loot() -> void:
+	if kind != POT and kind != CLAY_POT:
+		return
+	var scene := get_tree().current_scene
+	if scene == null:
+		scene = get_parent()
+	if scene == null:
+		return
+	var pos := GameState.snap(global_position)
+	_spawn_loot(scene, "coins", randi_range(1, POT_LOOT_COINS), pos)
+	if randf() < POT_LOOT_ITEM_CHANCE:
+		_spawn_loot(scene, POT_LOOT_ITEMS[randi() % POT_LOOT_ITEMS.size()], 1, pos)
+
+
+func _spawn_loot(scene: Node, loot_kind: String, amount: int, pos: Vector2) -> void:
+	var loot := LootPickupScript.new()
+	loot.kind = loot_kind
+	loot.amount = amount
+	scene.add_child(loot)
+	loot.global_position = pos
 
 
 func _process(delta: float) -> void:
@@ -58,82 +131,35 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var tex := _decor_texture()
-	if tex != null:
-		draw_texture_rect(tex, Rect2(-16, -16, 32, 32), false)
+	if _art == null:
 		return
-	var flip_x := -1.0 if flip else 1.0
+	if flip:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1, 1))
 	match kind:
-		0:  # Banner
-			draw_line(Vector2(-11 * flip_x, -15), Vector2(-11 * flip_x, 15),
-				Color(0.3, 0.22, 0.16), 2.0)
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(-11 * flip_x, -15), Vector2(-2 * flip_x, -15),
-				Vector2(-2 * flip_x, 1), Vector2(-6.5 * flip_x, -3),
-				Vector2(-11 * flip_x, 1),
-			]), Color(0.55, 0.12, 0.18))
-			draw_line(Vector2(-9 * flip_x, -11), Vector2(-4 * flip_x, -11),
-				Color(0.9, 0.75, 0.3), 1.0)
-		1:  # Torch
-			draw_rect(Rect2(-2, 2, 4, 12), Color(0.28, 0.2, 0.14))
-			draw_rect(Rect2(-5, 1, 10, 3), Color(0.38, 0.28, 0.18))
-			var flame := 2.0 + sin(t * 9.0) * 1.5
-			draw_circle(Vector2(0, -4), 6.0 + flame, Color(1.0, 0.45, 0.1, 0.18))
-			draw_colored_polygon(PackedVector2Array([
-				Vector2(-4, 1), Vector2(0, -12 - flame), Vector2(4, 1),
-			]), Color(1.0, 0.55, 0.12))
-		2:  # Bones
-			for i in 2:
-				var a := -0.6 + i * 1.2
-				var d := Vector2.from_angle(a) * 12.0
-				draw_line(-d, d, Color(0.82, 0.8, 0.72), 3.0)
-				draw_circle(-d, 2.5, Color(0.9, 0.88, 0.8))
-				draw_circle(d, 2.5, Color(0.9, 0.88, 0.8))
-		3:  # Crate
-			draw_rect(Rect2(-12, -12, 24, 24), Color(0.42, 0.28, 0.16))
-			draw_rect(Rect2(-12, -12, 24, 24), Color(0.2, 0.13, 0.08), false, 2.0)
-			draw_line(Vector2(-12, -12), Vector2(12, 12), Color(0.55, 0.38, 0.2), 1.5)
-			draw_line(Vector2(12, -12), Vector2(-12, 12), Color(0.55, 0.38, 0.2), 1.5)
-		4:  # Statue
-			draw_rect(Rect2(-10, 8, 20, 6), Color(0.35, 0.36, 0.4))
-			draw_rect(Rect2(-7, -2, 14, 10), Color(0.55, 0.56, 0.62))
-			draw_circle(Vector2(0, -8), 6.0, Color(0.65, 0.66, 0.72))
-			draw_line(Vector2(-7, -2), Vector2(-11, 5), Color(0.5, 0.5, 0.56), 2.0)
-			draw_line(Vector2(7, -2), Vector2(11, 5), Color(0.5, 0.5, 0.56), 2.0)
-		5:  # Cobweb
-			var anchor := Vector2(-15, -15)
-			for i in 4:
-				var p := anchor + Vector2(10 + i * 3, 0).rotated(i * 0.35)
-				draw_line(anchor, p, Color(0.8, 0.82, 0.88, 0.55), 1.0)
-			for i in 2:
-				draw_arc(anchor, 7.0 + i * 6.0, 0.0, PI / 2.0, 8,
-					Color(0.8, 0.82, 0.88, 0.45), 1.0)
-		6:  # Chains
-			for i in 2:
-				var x := -5.0 + i * 10.0
-				for j in 4:
-					var y := -14.0 + j * 7.0 + fmod(t * 6.0 + i * 3.0, 7.0)
-					draw_rect(Rect2(x - 2, y, 4, 5), Color(0.45, 0.46, 0.52), false, 1.0)
-		7:  # Rug
-			draw_rect(Rect2(-14, -9, 28, 18), Color(0.35, 0.1, 0.12))
-			draw_rect(Rect2(-14, -9, 28, 18), Color(0.75, 0.6, 0.3), false, 1.0)
-			draw_rect(Rect2(-10, -6, 20, 12), Color(0.5, 0.16, 0.18))
-			for i in 3:
-				draw_line(Vector2(-8, -3 + i * 3), Vector2(8, -3 + i * 3),
-					Color(0.7, 0.55, 0.28, 0.7), 1.0)
-		8:  # Pillar
-			draw_rect(Rect2(-9, 9, 18, 5), Color(0.4, 0.4, 0.46))
-			draw_rect(Rect2(-6, -10, 12, 19), Color(0.58, 0.58, 0.64))
-			draw_rect(Rect2(-9, -14, 18, 4), Color(0.45, 0.45, 0.52))
-			draw_line(Vector2(-4, -8), Vector2(-4, 8), Color(0.7, 0.7, 0.76), 1.0)
-			draw_line(Vector2(4, -8), Vector2(4, 8), Color(0.4, 0.4, 0.46), 1.0)
+		TORCH:
+			var frame := int(t * 9.0) % 6
+			_art.draw_pack(self, "fire_animation",
+				Rect2(132, frame * 48, 44, 48), Rect2(-20, -30, 40, 44))
+		RUBBLE:
+			var tex: Texture2D = _art.decor_texture(8)
+			if tex != null:
+				draw_texture_rect(tex, Rect2(-19, -18, 38, 34), false, Color(0.55, 0.55, 0.6))
+		PILLAR:
+			_art.draw_pack(self, "walls_floor",
+				Rect2(0, 192, 16, 48), Rect2(-16, -80, 32, 96))
+		_:
+			_draw_prop()
+	if flip:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _decor_texture() -> Texture2D:
-	var art = get_node_or_null("/root/Art")
-	if art == null:
-		return null
-	return art.decor_texture(kind)
+func _draw_prop() -> void:
+	var tex: Texture2D = _art.decor_texture(kind)
+	if tex == null:
+		return
+	var size: Vector2 = PROP_SIZE.get(kind, Vector2(32, 32))
+	var y := 16.0 - size.y if kind in BOTTOM_ANCHORED else -size.y * 0.5
+	draw_texture_rect(tex, Rect2(-size.x * 0.5, y, size.x, size.y), false)
 
 
 # ---------- wall mounting ----------
@@ -167,11 +193,9 @@ func _attach_to_wall() -> void:
 			inward = _find_wall_side(map, tile, dirs)
 		if inward == Vector2.ZERO:
 			return
-	# The prop's local "up" points into the wall; on a wall tile we step out toward the room.
 	var offset_dir := -inward if current_is_wall else inward
 	global_position = tile_center + offset_dir * (TILE_SIZE * 0.5 - wall_inset)
-	# Torches keep their flame pointing up; their bracket still rests on the wall face.
-	if rotate_with_wall and kind != 1:
+	if rotate_with_wall and kind != TORCH and kind != SHIELD:
 		rotation = inward.angle() + PI / 2.0
 	else:
 		rotation = 0.0

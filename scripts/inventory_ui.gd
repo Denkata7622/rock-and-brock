@@ -4,7 +4,8 @@ extends Control
 # The character panel is the loadout screen (Minecraft / Dark Souls style): a full-figure
 # doll with the necklace and two ring slots around it, and the eight relic slots below.
 # Everything the player owns lives here now - the Journal keeps only lore and secrets.
-# Select a ring or necklace in the backpack, then click the slot you want it in.
+# The backpack is a free-form 27-slot grid: drag any item into any slot, drag an accessory
+# onto a character slot to wear it, and drag wheel items onto sectors to assign them.
 
 signal closed
 
@@ -129,8 +130,8 @@ func _ready() -> void:
 	for i in 6:
 		_add_grid_slot(wheel_grid, wheel_slots, "wheel", i)
 	var wheel_tip := Label.new()
-	wheel_tip.text = ("Select a usable item, then click a sector - or drag items between the "
-		+ "backpack, wheel and character slots.  Locked sectors wait for "
+	wheel_tip.text = ("Drag items between the backpack, wheel and character slots - any "
+		+ "backpack slot can hold anything.  Locked sectors wait for "
 		+ "a click / Enter instead of firing when C is released.")
 	wheel_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wheel_tip.add_theme_font_size_override("font_size", 9)
@@ -322,22 +323,25 @@ func _refresh() -> void:
 
 	if _restore_selection():
 		return
-	if not storage_items.is_empty():
-		_select(backpack_slots[0])
-	elif not wheel_items.is_empty():
-		_select(wheel_slots[0])
-	else:
-		for s in all_slots:
-			s.set_selected(false)
-		selected_slot = null
-		_sel_key = ""
-		_sel_role = ""
-		use_button.visible = false
-		lock_button.visible = false
-		clear_button.visible = false
-		detail_title.text = "Empty"
-		detail_text.text = ("Nothing collected yet. Flasks, keys, loot and jewellery appear "
-			+ "here; relics show up in the character panel.")
+	for slot in backpack_slots:
+		if not str(slot.kind).is_empty():
+			_select(slot)
+			return
+	for slot in wheel_slots:
+		if not str(slot.kind).is_empty():
+			_select(slot)
+			return
+	for s in all_slots:
+		s.set_selected(false)
+	selected_slot = null
+	_sel_key = ""
+	_sel_role = ""
+	use_button.visible = false
+	lock_button.visible = false
+	clear_button.visible = false
+	detail_title.text = "Empty"
+	detail_text.text = ("Nothing collected yet. Flasks, keys, loot and jewellery appear "
+		+ "here; relics show up in the character panel.")
 
 
 func _usable_entry(item_id: String) -> Dictionary:
@@ -361,73 +365,51 @@ func _usable_entry(item_id: String) -> Dictionary:
 		"flask":
 			return {"kind": "flask", "id": "flask",
 				"count": GameState.item_count("flask"), "text": ""}
+		"deep_flask", "ward_rune", "ember_tonic":
+			return {"kind": "consumable", "id": item_id,
+				"count": GameState.item_count(item_id), "text": ""}
 		_:
 			return {}
 
 
+# One entry per fixed backpack slot, in slot order. Empty slots stay empty instead of
+# collapsing, so every slot is a real drop target.
 func _storage_items() -> Array:
-	var storage_items: Array = []
-	# Permanent gear is listed first so it can be selected and assigned to the wheel.
-	if GameState.has_remote:
-		storage_items.append(_usable_entry("remote"))
-	storage_items.append(_usable_entry("rock_jr"))
-	if GameState.has_torch:
-		storage_items.append(_usable_entry("torch"))
-	if GameState.item_count("bandage") > 0:
-		storage_items.append(_usable_entry("bandage"))
-	if GameState.item_count("flask") > 0:
-		storage_items.append(_usable_entry("flask"))
-	# Enemy loot: everything in the backpack that is not a usable item above.
-	var loot_ids: Array = []
-	for id in GameState.item_counts.keys():
-		var item_id := str(id)
-		if GameState.is_wheel_item(item_id):
-			continue
-		if GameState.item_count(item_id) > 0:
-			loot_ids.append(item_id)
-	loot_ids.sort()
-	for item_id in loot_ids:
-		storage_items.append({"kind": "loot", "id": item_id,
-			"count": GameState.item_count(item_id), "text": ""})
-	for accessory_id in GameState.ACCESSORY_IDS:
-		if GameState.has_accessory(str(accessory_id)):
-			storage_items.append({"kind": "accessory", "id": str(accessory_id),
-				"count": 1, "text": ""})
-	var key_counts := GameState.all_key_counts()
-	var key_ids: Array = key_counts.keys()
-	key_ids.sort()
-	for key_id in key_ids:
-		var n := int(key_counts[key_id])
-		if n > 0:
-			storage_items.append({"kind": "key", "id": str(key_id), "count": n, "text": ""})
-	_apply_backpack_order(storage_items)
-	return storage_items
+	GameState.sync_backpack()
+	var entries: Array = []
+	for i in GameState.BACKPACK_SIZE:
+		var key := str(GameState.backpack_slots[i]) if i < GameState.backpack_slots.size() else ""
+		entries.append(_entry_for_bag_key(key))
+	return entries
 
 
-# Stable identity for one backpack entry, used by the manual drag order.
-func _bag_key(item: Dictionary) -> String:
-	var kind := str(item.get("kind", ""))
+func _entry_for_bag_key(bag_key: String) -> Dictionary:
+	if bag_key.is_empty():
+		return {}
+	var parts := bag_key.split(":", true, 1)
+	if parts.size() < 2:
+		return {}
+	var kind := parts[0]
+	var item_id := parts[1]
 	match kind:
-		"remote", "rock_jr", "bandage", "flask", "torch":
-			return "use:" + kind
-		"loot", "accessory", "key":
-			return kind + ":" + str(item.get("id", ""))
+		"use":
+			return _usable_entry(item_id)
+		"loot":
+			if GameState.item_count(item_id) <= 0:
+				return {}
+			return {"kind": "loot", "id": item_id,
+				"count": GameState.item_count(item_id), "text": ""}
+		"accessory":
+			if not GameState.has_accessory(item_id):
+				return {}
+			return {"kind": "accessory", "id": item_id, "count": 1, "text": ""}
+		"key":
+			var n := GameState.key_count(item_id)
+			if n <= 0:
+				return {}
+			return {"kind": "key", "id": item_id, "count": n, "text": ""}
 		_:
-			return kind + ":" + str(item.get("id", ""))
-
-
-func _apply_backpack_order(items: Array) -> void:
-	if GameState.backpack_order.is_empty():
-		return
-	var ranked: Array = []
-	for i in items.size():
-		var order_index: int = GameState.backpack_order.find(_bag_key(items[i]))
-		ranked.append({"item": items[i],
-			"rank": order_index if order_index >= 0 else 1000 + i})
-	ranked.sort_custom(func(a, b): return int(a["rank"]) < int(b["rank"]))
-	items.clear()
-	for entry in ranked:
-		items.append(entry["item"])
+			return {}
 
 
 func _wheel_items() -> Array:
@@ -512,37 +494,8 @@ func _restore_selection() -> bool:
 	return false
 
 
-func _on_slot_pressed(slot, role: String) -> void:
-	if role == "equip":
-		var key: String = slot.equip_key
-		# two-click wear: pick an accessory in the backpack, then click its slot
-		if selected_slot != null and selected_slot != slot \
-				and selected_slot.kind == "accessory" \
-				and _fits_slot(selected_slot.item_id, key) \
-				and str(GameState.equipped.get(key, "")) != selected_slot.item_id:
-			var accessory_id: String = selected_slot.item_id
-			if GameState.equip_accessory_to(accessory_id, key):
-				_refresh()
-				_select(equip_slots[key])
-				return
-		_select(slot)
-		return
-	if role == "relic":
-		_select(slot)
-		return
-	if role == "wheel":
-		var index: int = wheel_slots.find(slot)
-		# two-click assign: pick a usable item in the backpack, then click a sector
-		if selected_slot != null and selected_slot != slot and _sel_role == "storage" \
-				and GameState.is_wheel_item(selected_slot.item_id):
-			if GameState.assign_wheel_item(selected_slot.item_id, index):
-				_refresh()
-				_select(slot)
-				return
-		_select(slot)
-		return
-	if slot.kind.is_empty():
-		return
+func _on_slot_pressed(slot, _role: String) -> void:
+	# Clicking only selects and shows details. Placing and equipping are drag-only now.
 	_select(slot)
 
 
@@ -574,15 +527,15 @@ func can_drop_item(src, dst) -> bool:
 		if dst_role == "equip":
 			return src.kind == "accessory" and _fits_slot(src.item_id, dst.equip_key)
 		if dst_role == "storage":
-			return true          # reorder the backpack
+			return true          # every backpack slot is a free drop target
 		return false
 	if src_role == "wheel":
 		if dst_role == "wheel":
 			return _wheel_index(src) != _wheel_index(dst)
-		return dst_role == "storage"   # drag a wheel item out to clear the sector
+		return dst_role == "storage"   # drop a wheel item into a chosen bag slot
 	if src_role == "equip":
 		if dst_role == "storage":
-			return true          # drag worn jewellery back to the backpack to unequip
+			return true          # drop worn jewellery into a chosen bag slot to unequip
 		if dst_role == "equip":
 			return _fits_slot(src.item_id, dst.equip_key)
 		return false
@@ -594,7 +547,6 @@ func drop_item(src, dst) -> void:
 		return
 	var src_role := _slot_role(src)
 	var dst_role := _slot_role(dst)
-	var moved_kind := str(src.kind)
 	var moved_id := str(src.item_id)
 	var changed := false
 	if src_role == "storage" and dst_role == "wheel":
@@ -602,47 +554,26 @@ func drop_item(src, dst) -> void:
 	elif src_role == "storage" and dst_role == "equip":
 		changed = GameState.equip_accessory_to(moved_id, dst.equip_key)
 	elif src_role == "storage" and dst_role == "storage":
-		changed = _reorder_backpack(src, dst)
+		changed = GameState.move_backpack_slot(
+			backpack_slots.find(src), backpack_slots.find(dst))
 	elif src_role == "wheel" and dst_role == "wheel":
 		changed = GameState.swap_wheel_slots(_wheel_index(src), _wheel_index(dst))
 	elif src_role == "wheel" and dst_role == "storage":
+		var target: int = backpack_slots.find(dst)
 		GameState.clear_wheel_slot(_wheel_index(src))
+		GameState.move_backpack_key_to("use:" + moved_id, target)
 		changed = true
 	elif src_role == "equip" and dst_role == "storage":
-		changed = GameState.unequip_accessory(moved_id)
+		var target2: int = backpack_slots.find(dst)
+		GameState.unequip_accessory(moved_id)
+		GameState.move_backpack_key_to("accessory:" + moved_id, target2)
+		changed = true
 	elif src_role == "equip" and dst_role == "equip":
 		changed = _swap_equipped(src, dst)
 	if not changed:
 		return
 	_refresh()
-	if src_role == "storage" and dst_role == "storage":
-		# The dragged entry may have landed in another backpack slot.
-		for slot in backpack_slots:
-			if slot.kind == moved_kind and slot.item_id == moved_id:
-				_select(slot)
-				return
 	_select(dst)
-
-
-func _reorder_backpack(src, dst) -> bool:
-	var items := _storage_items()
-	var src_pos: int = backpack_slots.find(src)
-	var dst_pos: int = backpack_slots.find(dst)
-	if src_pos < 0 or dst_pos < 0 or src_pos >= items.size():
-		return false
-	var keys: Array = []
-	for item in items:
-		keys.append(_bag_key(item))
-	if dst_pos < keys.size():
-		var tmp = keys[src_pos]
-		keys[src_pos] = keys[dst_pos]
-		keys[dst_pos] = tmp
-	else:
-		var moving = keys[src_pos]
-		keys.remove_at(src_pos)
-		keys.append(moving)
-	GameState.backpack_order = keys
-	return true
 
 
 func _swap_equipped(src, dst) -> bool:
@@ -686,8 +617,8 @@ func _describe_wheel(slot) -> void:
 	var item_id := GameState.wheel_slot_item(index)
 	if item_id.is_empty():
 		detail_title.text = "Wheel sector %d - empty" % (index + 1)
-		detail_text.text = ("Select a usable item in the backpack (Remote, Rock Jr., "
-			+ "Bandage, Torch or Stamina Flask), then click this sector to assign it.\n\n"
+		detail_text.text = ("Drag a usable item from the backpack (tools, bandages, flasks, "
+			+ "draughts and runes) onto this sector to assign it.\n\n"
 			+ "The C wheel is the hotbar: hold C, point at a sector and release.")
 		return
 	_describe_item(slot)
@@ -707,13 +638,11 @@ func _describe_equip(key: String) -> void:
 	var id := str(GameState.equipped.get(key, ""))
 	detail_title.text = EQUIP_TITLES.get(key, "Equipment slot")
 	if id.is_empty():
-		detail_text.text = ("Empty. Select a matching ring or necklace in the backpack, "
-			+ "then click this slot to wear it.")
+		detail_text.text = ("Empty. Drag a matching ring or necklace from the backpack "
+			+ "onto this slot to wear it.")
 		return
-	detail_text.text = "%s\n\nCurrently worn." % str(
+	detail_text.text = "%s\n\nCurrently worn. Drag it back to the backpack to take it off." % str(
 		GameState.accessory_def(id).get("desc", ""))
-	use_button.visible = true
-	use_button.text = "Unequip"
 
 
 func _describe_relic(relic_id: String) -> void:
@@ -741,11 +670,10 @@ func _describe_item(slot) -> void:
 			var def: Dictionary = GameState.accessory_def(slot.item_id)
 			detail_title.text = GameState.accessory_name(slot.item_id)
 			var equipped := GameState.has_accessory_equipped(slot.item_id)
-			detail_text.text = "%s\n\nSlot: %s   %s\n\nSelect it, then click a character slot to place it." % [
+			detail_text.text = ("%s\n\nSlot: %s   %s\n\nDrag it onto a matching character "
+				+ "slot to wear it.") % [
 				str(def.get("desc", "")), GameState.accessory_slot(slot.item_id).capitalize(),
 				"Currently worn." if equipped else "In your pouch."]
-			use_button.visible = true
-			use_button.text = "Unequip" if equipped else "Equip"
 		"remote":
 			detail_title.text = "Remote"
 			detail_text.text = ("Moves the boulder with your current dial.\n\n"
@@ -780,6 +708,20 @@ func _describe_item(slot) -> void:
 				+ "(or use this button).")
 			use_button.visible = true
 			use_button.text = "Drink"
+		"consumable":
+			detail_title.text = GameState.loot_item_name(slot.item_id)
+			detail_text.text = ("%s\n\nCarrying: %d\n\nAssign it to the C wheel or use "
+				+ "it from here.") % [
+					GameState.loot_item_description(slot.item_id), slot.count]
+			use_button.visible = true
+			use_button.text = "Use"
+			match slot.item_id:
+				"deep_flask":
+					use_button.text = "Drink"
+				"ward_rune":
+					use_button.text = "Activate"
+				"ember_tonic":
+					use_button.text = "Drink"
 		"torch":
 			detail_title.text = "Carried Torch"
 			detail_text.text = ("Lights a wide area around you in the dark.\n\n"
@@ -809,15 +751,6 @@ func _describe_item(slot) -> void:
 func _use_selected() -> void:
 	if selected_slot == null:
 		return
-	if _sel_role == "equip":
-		var key: String = selected_slot.equip_key
-		var worn := str(GameState.equipped.get(key, ""))
-		if worn.is_empty():
-			return
-		GameState.unequip_accessory(worn)
-		_refresh()
-		_select(equip_slots[key])
-		return
 	if _sel_role == "relic":
 		return
 	if _sel_role == "wheel":
@@ -844,6 +777,10 @@ func _use_selected() -> void:
 			if not GameState.use_flask():
 				return
 			_refresh()
+		"consumable":
+			if GameState.use_consumable(selected_slot.item_id):
+				_refresh()
+				_select(selected_slot)
 		"torch":
 			GameState.set_torch_lit(not GameState.torch_lit)
 			selected_slot.set_lit(GameState.torch_lit)
@@ -868,12 +805,6 @@ func _use_selected() -> void:
 			if not GameState.sell_item(selected_slot.item_id, 1):
 				detail_text.text = "Nothing left to sell."
 				return
-			_refresh()
-		"accessory":
-			if GameState.has_accessory_equipped(selected_slot.item_id):
-				GameState.unequip_accessory(selected_slot.item_id)
-			else:
-				GameState.equip_accessory(selected_slot.item_id)
 			_refresh()
 
 

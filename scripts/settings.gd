@@ -43,11 +43,21 @@ const BINDABLE_ACTIONS := [
 	["journal", "Journal"],
 	["pause", "Pause"],
 ]
-const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard"]
+# Hardcore is not a separate toggle: it is the fifth difficulty. It uses every Ultra Hard
+# combat multiplier and adds permadeath on top (see is_hardcore/_combat_difficulty).
+const EASY := 0
+const NORMAL := 1
+const HARD := 2
+const ULTRA_HARD := 3
+const HARDCORE := 4
+const DIFFICULTY_COUNT := 5
+const DIFFICULTY_NAMES := ["Easy", "Normal", "Hard", "Ultra Hard", "Hardcore"]
 const DIFFICULTY_DESCRIPTIONS := [
 	"Slower enemies; faster stamina recovery, but the same 3-7 HP.",
 	"The intended baseline.",
 	"Tougher, faster enemies; shorter windups; slower stamina recovery.",
+	"Ultra Hard: enemies and bosses have far more HP, move and attack much faster, and leave tiny recovery windows.",
+	"Hardcore: Ultra Hard combat plus no respawn. One death wipes the run and restarts at room 1.",
 ]
 
 var resolution := DEFAULT_RESOLUTION
@@ -55,9 +65,8 @@ var fullscreen := false
 var vsync := true
 var volume := 0.8
 var shake_scale := 1.0
-var difficulty := 1
+var difficulty := NORMAL
 var lighting := true          # cinematic darkness overlay; turn off for a flat, readable map
-var hardcore := false         # dying wipes the run and restarts from room 1
 var bindings := {}
 
 
@@ -80,9 +89,12 @@ func load_settings() -> void:
 	vsync = bool(cf.get_value("display", "vsync", true))
 	volume = clampf(float(cf.get_value("audio", "volume", 0.8)), 0.0, 1.0)
 	shake_scale = clampf(float(cf.get_value("gameplay", "shake", 1.0)), 0.0, 1.5)
-	difficulty = clampi(int(cf.get_value("gameplay", "difficulty", 1)), 0, 2)
+	difficulty = clampi(int(cf.get_value("gameplay", "difficulty", NORMAL)), 0, DIFFICULTY_COUNT - 1)
+	# Migration: the old standalone Hardcore checkbox is now a difficulty. Anyone who had
+	# it enabled moves to Hardcore, regardless of the base difficulty they picked before.
+	if bool(cf.get_value("gameplay", "hardcore", false)):
+		difficulty = HARDCORE
 	lighting = bool(cf.get_value("gameplay", "lighting", true))
-	hardcore = bool(cf.get_value("gameplay", "hardcore", false))
 	var has_rotate_binding := cf.has_section_key("controls", "rotate")
 	for action in DEFAULT_BINDINGS.keys():
 		var saved = cf.get_value("controls", action, [])
@@ -114,7 +126,6 @@ func save_settings() -> void:
 	cf.set_value("gameplay", "shake", shake_scale)
 	cf.set_value("gameplay", "difficulty", difficulty)
 	cf.set_value("gameplay", "lighting", lighting)
-	cf.set_value("gameplay", "hardcore", hardcore)
 	for action in bindings.keys():
 		cf.set_value("controls", action, bindings[action])
 	cf.save(CONFIG_PATH)
@@ -242,25 +253,33 @@ func set_lighting(enabled: bool) -> void:
 	save_settings()
 
 
-func set_hardcore(enabled: bool) -> void:
-	hardcore = enabled
-	save_settings()
-
-
 func set_difficulty(index: int) -> void:
-	difficulty = clampi(index, 0, 2)
+	difficulty = clampi(index, 0, DIFFICULTY_COUNT - 1)
 	save_settings()
 	var gs = get_node_or_null("/root/GameState")
 	if gs != null and gs.has_method("on_difficulty_changed"):
 		gs.on_difficulty_changed()
 
 
+func is_ultra_hard() -> bool:
+	return difficulty >= ULTRA_HARD
+
+
+func is_hardcore() -> bool:
+	return difficulty == HARDCORE
+
+
+# Hardcore fights exactly like Ultra Hard; the only difference is permadeath.
+func _combat_difficulty() -> int:
+	return ULTRA_HARD if difficulty == HARDCORE else difficulty
+
+
 func difficulty_name() -> String:
-	return DIFFICULTY_NAMES[clampi(difficulty, 0, 2)]
+	return DIFFICULTY_NAMES[clampi(difficulty, 0, DIFFICULTY_COUNT - 1)]
 
 
 func difficulty_description() -> String:
-	return DIFFICULTY_DESCRIPTIONS[clampi(difficulty, 0, 2)]
+	return DIFFICULTY_DESCRIPTIONS[clampi(difficulty, 0, DIFFICULTY_COUNT - 1)]
 
 
 func player_hp_bonus() -> int:
@@ -270,77 +289,97 @@ func player_hp_bonus() -> int:
 
 
 func enemy_hp_mult() -> float:
-	match difficulty:
+	match _combat_difficulty():
 		0:
 			return 0.75
 		2:
 			return 1.4
+		3:
+			return 1.85
 		_:
 			return 1.0
 
 
 func enemy_step_mult() -> float:
-	match difficulty:
+	match _combat_difficulty():
 		0:
 			return 1.1
 		2:
 			return 0.83
+		3:
+			return 0.7
 		_:
 			return 1.0
 
 
 func cooldown_mult() -> float:
-	match difficulty:
+	match _combat_difficulty():
 		0:
 			return 1.2
 		2:
 			return 0.75
+		3:
+			return 0.6
 		_:
 			return 1.0
 
 
 func telegraph_mult() -> float:
-	match difficulty:
+	match _combat_difficulty():
 		0:
 			return 1.15
 		2:
 			return 0.8
+		3:
+			return 0.62
 		_:
 			return 1.0
 
 
 func invuln_mult() -> float:
-	match difficulty:
+	match _combat_difficulty():
 		0:
 			return 1.2
 		2:
 			return 0.8
+		3:
+			return 0.62
 		_:
 			return 1.0
 
 
 func stamina_regen_mult() -> float:
-	match difficulty:
+	match _combat_difficulty():
 		0:
 			return 1.25
 		2:
 			return 0.8
+		3:
+			return 0.6
 		_:
 			return 1.0
 
 
 func boss_hp_mult() -> float:
-	match difficulty:
+	match _combat_difficulty():
 		0:
 			return 0.8
 		2:
 			return 1.4
+		3:
+			return 1.85
 		_:
 			return 1.0
 
 
 func bishop_range_bonus() -> int:
-	return 2 if difficulty == 2 else 0
+	match _combat_difficulty():
+		2:
+			return 2
+		3:
+			return 3
+		_:
+			return 0
 
 
 func reset_defaults() -> void:
@@ -349,9 +388,8 @@ func reset_defaults() -> void:
 	vsync = true
 	volume = 0.8
 	shake_scale = 1.0
-	difficulty = 1
+	difficulty = NORMAL
 	lighting = true
-	hardcore = false
 	bindings = DEFAULT_BINDINGS.duplicate(true)
 	apply_display()
 	apply_audio()
